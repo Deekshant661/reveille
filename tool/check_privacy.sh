@@ -14,10 +14,17 @@ NET_PERM="android.permission.INTERNET"
 ALLOWED_SOURCE="android/app/src/debug/AndroidManifest.xml"
 
 echo "==> Checking source manifests for the network permission"
-offenders=$(grep -rln "$NET_PERM" android/ 2>/dev/null \
-  | grep -v "^$ALLOWED_SOURCE$" || true)
+# A declaration paired with tools:node="remove" is a *removal* directive, not a
+# request — it is how we strip the permission ML Kit's transitive dependencies
+# inject. Those lines are matched and skipped here; the authoritative check
+# below confirms the stripping actually worked.
+offenders=$(grep -rn "$NET_PERM" android/ 2>/dev/null \
+  | grep -v "^$ALLOWED_SOURCE:" \
+  | grep -v 'tools:node="remove"' \
+  | grep -v '^\s*<!--' \
+  | cut -d: -f1 | sort -u || true)
 if [ -n "$offenders" ]; then
-  echo "FAIL: network permission declared outside the debug variant:"
+  echo "FAIL: network permission requested outside the debug variant:"
   echo "$offenders"
   fail=1
 fi

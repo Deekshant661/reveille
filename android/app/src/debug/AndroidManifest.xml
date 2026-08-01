@@ -11,4 +11,17 @@
          this file is the sole source-level occurrence. Do not copy this line
          anywhere else. See DECISIONS.md. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <application>
+        <!-- P0-12 spike trigger. Debug variant only, so it cannot ship:
+             adb shell am broadcast -a dev.reveille.PROBE_ALARM -->
+        <receiver
+            android:name="dev.reveille.debug.ProbeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="dev.reveille.PROBE_ALARM" />
+                <action android:name="dev.reveille.PROBE_ALARM_CANCEL" />
+            </intent-filter>
+        </receiver>
+    </application>
 </manifest>

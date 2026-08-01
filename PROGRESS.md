@@ -18,6 +18,8 @@ Claude Code appends one row per completed task. Do not edit by hand.
 | P0-9 | DONE | `tool/check_tokens.dart`, `tool/verify.sh`, `test/tool/check_tokens_test.dart`, `test/fixtures/token_lint/**`, `analysis_options.yaml` | Token lint catching raw `Color(0x`, `Colors.*`, bare `TextStyle(`, raw `Duration(`, and numeric literals in `EdgeInsets`/`SizedBox`. Strips comments and string literals first, so prose mentioning a token is not a false positive. `/theme/` exempt. Rather than planting a `Colors.red` by hand once, the checker takes a directory argument and six tests run it against clean and dirty fixtures on every `flutter test` — a lint nobody tests is one that rots into a no-op. Wired into `verify.sh`. |
 | P0-10 | DONE | `lib/ui/widgets/*.dart` (8 files), `lib/ui/theme/motion.dart`, `test/ui/widgets/*`, `test/support/pump.dart` | `SodiumButton`, `GhostButton`, `AlarmCard` (+ `AlarmToggle`), `Hairline` (+ `Gap`), `UtilityLabel`, `ClockText`, `HoldToConfirm`, `ScrimOverlay`, plus a shared `FocusRing` so the 2px sodium indicator cannot be forgotten on a new control. 35 widget tests. The token lint caught the hardcoded 10s abort duration, which moved into `Motion.abortHold`. |
 | P0-11 | DONE | `lib/l10n/strings.dart`, `tool/check_strings.dart`, `tool/verify.sh`, `test/l10n/strings_test.dart` | All copy centralised by screen. Full 16-key hint map from the native contract, with tests asserting completeness both ways (no key missing copy, no copy for a key the contract does not define) — a gap there is a hint that is silent on a device and invisible in review. Bespoke OEM autostart copy for all seven manufacturers, each naming the actual setting. Voice tests: no exclamation marks, hints state the fix not the fault, hints short enough to read mid-rep. `check_strings.dart` proven in both directions. |
+| P0-12 | PARTIAL / runtime BLOCKED-TECHNICAL | `android/.../alarm/AlarmProbe.kt`, `android/app/src/debug/kotlin/.../ProbeReceiver.kt`, `android/app/src/debug/AndroidManifest.xml`, `android/app/build.gradle.kts` | **Compiles**, and the receiver is confirmed present in the merged debug manifest and in `classes16.dex`, and absent from release. The spike drives the real seeded `AlarmScheduler` rather than a parallel copy. **The runtime half is not verified** — see `## BLOCKED`. |
+| P0-13 | PARTIAL / runtime BLOCKED-TECHNICAL | `android/.../mission/PoseProbe.kt`, `android/app/build.gradle.kts` | **Compiles** against CameraX 1.5.1 and the ML Kit **accurate** detector in `STREAM_MODE`, 480×640, `KEEP_ONLY_LATEST`, dedicated single-thread executor, `ImageProxy` closed on every path including failure. **FPS not measured** — needs a camera, so it belongs to Phase 5. Adding these dependencies produced the most consequential find so far: see `DECISIONS.md`. |
 
 ## Seed coverage against the build plan
 
@@ -66,4 +68,42 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 ## BLOCKED
 
-Nothing yet.
+### P0-12 / P0-13 runtime verification — BLOCKED-TECHNICAL
+
+**What is blocked:** the runtime halves of both spikes. For P0-12: the alarm
+firing with the screen off, `RingActivity` appearing over the lock screen, and
+the tone playing on `STREAM_ALARM`. For P0-13: the measured FPS of the pose
+pipeline.
+
+**What was tried** (three honest attempts, per CLAUDE.md):
+1. Installed the `android-34 google_apis arm64-v8a` system image and created an
+   AVD. The first `sdkmanager` run exited 0 while having silently failed for
+   want of `JAVA_HOME`; re-run with it set, the image installed.
+2. Booted the emulator, installed the debug APK, granted notifications, put the
+   device to sleep and broadcast `dev.reveille.PROBE_ALARM`. The broadcast was
+   enqueued by ActivityManager but never reached the receiver. Diagnosed the
+   real cause — `src/debug/kotlin` was not in any Kotlin source set, so
+   `ProbeReceiver` was in the manifest but not in any dex. Fixed in
+   `build.gradle.kts` and confirmed the class is now in `classes16.dex`.
+3. Rebuilt, reinstalled, retried. The emulator process died mid-run, twice, on
+   this Apple-silicon host under `swiftshader_indirect`.
+
+**Assessment.** The blocker is emulator stability on this machine, not the app.
+Everything checkable without a running device has been checked. It is also worth
+being clear that this costs less than it appears: the build plan itself notes
+that emulator success is not device success, and the risks that actually matter
+here — OEM battery managers, Doze, manufacturer alarm killers — do not exist on
+an emulator at all. The real verification was always going to be P5-1 on a
+physical Xiaomi or Samsung.
+
+**Carried to Phase 5.** Reproduce with:
+```
+adb shell am broadcast -a dev.reveille.PROBE_ALARM   # then lock the screen
+adb logcat -s AlarmProbe AlarmScheduler AlarmReceiver RingActivity PoseProbe
+```
+
+### Release APK size — 97 MB against a 40 MB target
+
+Caused by the bundled ML Kit accurate pose model plus a fat APK carrying every
+ABI. Not addressed yet by design: P4-3 owns release hardening (R8, ABI splits or
+an app bundle). Recorded here so it is not discovered late.

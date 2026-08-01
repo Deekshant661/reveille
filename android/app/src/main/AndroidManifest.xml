@@ -1,4 +1,23 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- ML Kit's transitive dependencies declare the two network permissions so
+         that Play-Services-backed model downloading can work. We use the
+         *bundled* accurate pose model (com.google.mlkit:pose-detection-accurate
+         ships the weights inside the APK), so nothing is ever downloaded and
+         neither permission is needed.
+
+         The two removal directives below are not cosmetic. Without them a
+         release build of Reveille would request full network access, which
+         would make the onboarding copy, the Play Data Safety declaration and
+         the entire product premise false. tool/check_privacy.sh caught this the
+         moment ML Kit was added, by asserting on the merged release manifest
+         rather than on our own sources.
+
+         If a future dependency genuinely needs the network, replace the
+         dependency. Do not delete these two lines. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <!-- NOTE: the network permission is deliberately absent and must stay
          absent. tool/check_privacy.sh fails the build if it appears. This is

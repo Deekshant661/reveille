@@ -31,6 +31,14 @@ android {
         versionName = flutter.versionName
     }
 
+    // The Flutter template only wires up src/main/kotlin. Debug-only Kotlin —
+    // the P0-12 spike trigger, and later the tuning HUD and landmark recorder
+    // from P2-13 and P2-19 — lives in a debug source set so that "absent from
+    // release" is enforced by the build rather than by remembering.
+    sourceSets {
+        getByName("debug") { kotlin.srcDir("src/debug/kotlin") }
+    }
+
     buildTypes {
         release {
             // TODO(P4-3): real signing config read from key.properties.
@@ -49,6 +57,19 @@ kotlin {
 dependencies {
     // NotificationCompat / NotificationManagerCompat, used by the alarm chain.
     implementation("androidx.core:core-ktx:1.17.0")
+
+    // Camera and pose. All Apache-2.0 — see docs/LICENCES.md. Ultralytics YOLO
+    // is deliberately excluded: AGPL-3.0 would force open-sourcing the app.
+    val cameraX = "1.5.1"
+    implementation("androidx.camera:camera-core:$cameraX")
+    implementation("androidx.camera:camera-camera2:$cameraX")
+    implementation("androidx.camera:camera-lifecycle:$cameraX")
+    implementation("androidx.camera:camera-view:$cameraX")
+
+    // The ACCURATE detector, not the fast one. docs/05_NATIVE_CONTRACTS.md is
+    // explicit: the fast model's confidence is too low to trust for horizontal
+    // bodies, which is central to the pushup problem.
+    implementation("com.google.mlkit:pose-detection-accurate:18.0.0-beta5")
 }
 
 flutter {

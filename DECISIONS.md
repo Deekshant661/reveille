@@ -11,6 +11,67 @@ Reversible: yes/no
 
 ---
 
+## 2026-08-01 — P0-13 — ML Kit injected the network permissions into the RELEASE build; stripped with `tools:node="remove"`
+Options considered:
+- Drop ML Kit and find another pose library.
+- Accept the permissions and soften the product's privacy claim.
+- Strip them in our manifest with `tools:node="remove"` and verify the result.
+
+**What happened.** Adding `com.google.mlkit:pose-detection-accurate` and CameraX
+for the P0-13 spike silently added both `INTERNET` and `ACCESS_NETWORK_STATE` to
+the merged **release** manifest. Neither is declared anywhere in our sources —
+they arrive transitively, because ML Kit's Play-Services-backed path supports
+downloading models at runtime.
+
+This would have made the onboarding copy ("The app has no internet permission at
+all"), the Play Data Safety declaration, and the central premise of the product
+straightforwardly false, in the shipping build only.
+
+Chose: strip them. We use the *bundled* accurate model —
+`pose-detection-accurate` ships the weights inside the APK, which is most of why
+the release APK jumped to 97 MB — so nothing is ever fetched and neither
+permission is needed. Dropping ML Kit was the alternative, but it is named in
+CLAUDE.md as one of the two sanctioned pose libraries and the AGPL alternative
+is explicitly forbidden.
+
+**Verified in both directions, for real, not by reasoning:**
+- Before the fix, `flutter build apk --release` produced a manifest containing
+  `INTERNET` and `ACCESS_NETWORK_STATE`, and `tool/check_privacy.sh` **failed**.
+- After the fix, the release manifest contains exactly the twelve intended
+  permissions and the check passes.
+- The debug APK still carries `INTERNET`, so hot reload continues to work.
+
+**The part worth noticing.** The S-1 decision to have the privacy check assert on
+the *merged release manifest* rather than grep our source files is the only
+reason this was caught. A source grep would have reported a clean tree while the
+shipping APK asked for full network access. This is exactly the failure the
+original check could not see, and it showed up within one task of the check
+being written.
+
+Reversible: yes, but reverting would ship a network permission.
+
+## 2026-08-01 — P0-12 / P0-13 — Spikes are harnesses over the seeded chain, not parallel reimplementations
+Options considered:
+- Write throwaway minimal Kotlin as the build plan literally describes.
+- Drive the already-seeded production alarm chain from a debug-only trigger.
+
+Chose: the harness. The build plan describes writing minimal Kotlin to prove the
+riskiest path works *before* building on it, but this repository arrived with
+that chain already written in production form. A second parallel copy would
+prove that the copy works, which is not the question being asked. `AlarmProbe`
+therefore schedules through the real `AlarmScheduler`, so what the spike
+exercises is what ships.
+
+`ProbeReceiver` lives in `android/app/src/debug/kotlin/`, so an exported
+receiver that can schedule alarms is excluded from release by the build rather
+than by remembering. That required adding the debug Kotlin source directory to
+`build.gradle.kts` — the Flutter template only wires up `src/main/kotlin`, and
+the class was silently missing from the APK until I checked the dex rather than
+trusting the manifest merge. The same source set will hold the P2-13 tuning HUD
+and the P2-19 landmark recorder.
+
+Reversible: yes.
+
 ## 2026-08-01 — P0-8 — Dropped `google_fonts`; fonts are bundled assets instead
 Options considered:
 - Keep `google_fonts` as docs/03_DESIGN_SYSTEM.md specifies ("Via
