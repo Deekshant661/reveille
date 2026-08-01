@@ -12,6 +12,12 @@ echo "==> Analyzing"
 # still printing warnings and infos.
 flutter analyze --fatal-warnings --fatal-infos
 
+echo "==> No print() in lib/ (P0-6 — everything goes through AppLog)"
+if grep -rn --include='*.dart' -E '(^|[^a-zA-Z0-9_.])print\(' lib/; then
+  echo "FAIL: use AppLog, not print."
+  exit 1
+fi
+
 echo "==> Privacy"
 bash tool/check_privacy.sh
 
