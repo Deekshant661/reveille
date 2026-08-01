@@ -92,6 +92,7 @@ build if the engine's key set and the copy map diverge in either direction.
   missing widget.
 - **`find.bySemanticsLabel` failing to disambiguate is usually a real
   accessibility bug**, not a test problem. It caught two in P1-11.
+| P2-5 | DONE | `tool/generate_parity_fixture.dart`, `test/fixtures/rep_parity.json`, `test/domain/rep_parity_test.dart` | 21 cases, committed. **Stores raw landmark coordinates, not angles** — supplying angles would let a port with broken angle maths pass without ever computing one. Deliberately adversarial rather than happy-path: threshold jitter at both gates, mid-rep tracking dropout, too-fast/too-slow, a 30s stall, a folded torso, an empty frame, confidence exactly at the floor, a mixed set, and standing still emitting nothing. Six hint keys covered, with a test asserting the adversarial cases are present so the fixture cannot be thinned later. `expectedHints` records hint **changes** (collapse consecutive duplicates), which keeps the contract frame-rate independent. Fixture is regenerable via the committed tool. |
 
 ## DEFERRED WORK — pick up when Phase 2 is done
 
