@@ -66,10 +66,11 @@ class SignalFusion {
     _torsoScale = null;
   }
 
-  /// How far below the baseline the shoulder has travelled, in torso-lengths.
-  /// A full pushup moves the shoulder roughly 0.35-0.6 torso lengths; the
-  /// mapping constant below is a Phase 5 tuning target.
-  static const double fullDisplacementTorsoFraction = 0.45;
+  /// Re-exported from the single tuning block in `exercise_profile.dart`.
+  /// P2-2 requires every threshold to live there so Phase 5 tuning is a
+  /// one-file edit; these two had escaped into this file.
+  static const double fullDisplacementTorsoFraction =
+      pushupFullDisplacementTorsoFraction;
 
   FusedReading read(PoseFrame frame) {
     final side = sideLock.lockedSide;
@@ -136,7 +137,9 @@ class SignalFusion {
         depthFromDisplacement != null &&
         elbowConf >= profile.confidenceFloor &&
         dispConf >= profile.confidenceFloor) {
-      disagree = (depthFromElbow - depthFromDisplacement).abs() > 0.45;
+      disagree =
+          (depthFromElbow - depthFromDisplacement).abs() >
+          pushupSignalDisagreementLimit;
     }
 
     return FusedReading(

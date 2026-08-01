@@ -93,6 +93,26 @@ const _pushupUp = 155.0; // elbow angle at top
 const _jackDown = 30.0; // shoulder abduction, arms at sides
 const _jackUp = 140.0; // shoulder abduction, arms overhead
 
+/// A full pushup moves the shoulder roughly 0.35-0.6 torso lengths. This is the
+/// figure the normalised displacement signal is divided by to reach a 0..1
+/// depth, and it is one of the two numbers P5-3 is most likely to move.
+/// Below this confidence, we assume nobody is in front of the camera at all
+/// rather than that a tracked person drifted out of frame. It decides between
+/// the `no_person` and `out_of_frame` hints, and telling someone to "step into
+/// frame" when they are not there is worse than saying nothing useful.
+const noPersonConfidenceCeiling = 0.05;
+
+const pushupFullDisplacementTorsoFraction = 0.45;
+
+/// How far the elbow-flexion and shoulder-displacement depths may diverge
+/// before the frame is treated as `signals_disagree` and refused.
+///
+/// The other number P5-3 is most likely to move. Raising it counts more reps
+/// and admits more false positives; lowering it is stricter and misses more.
+/// A false positive is worse — it sends the user back to bed having done
+/// nothing — so err low.
+const pushupSignalDisagreementLimit = 0.45;
+
 const _squatLandmarks = <int>{
   Lm.leftHip,
   Lm.rightHip,

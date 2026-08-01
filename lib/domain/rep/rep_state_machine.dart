@@ -113,7 +113,11 @@ class RepStateMachine {
         _phase = RepPhase.ready;
         _descentStartMs = null;
       }
-      return _emit(hint: conf <= 0.05 ? Hint.noPerson : Hint.outOfFrame);
+      return _emit(
+        hint: conf <= noPersonConfidenceCeiling
+            ? Hint.noPerson
+            : Hint.outOfFrame,
+      );
     }
 
     switch (_phase) {
