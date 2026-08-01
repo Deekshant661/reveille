@@ -58,42 +58,57 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 This is **not** the Phase 5 handover.
 
-**Complete and verified:** Phase S, all of Phase 0, all of Phase 1, and
-**P2-1 – P2-4**. `bash tool/verify.sh` green: 500 Dart tests, 33 Kotlin, zero
-analyzer issues at `--fatal-warnings --fatal-infos`, format, token lint, copy
-lint and privacy checks passing. Debug and release APKs build.
+**Complete and verified:** Phase S, Phase 0, Phase 1, and **P2-1 – P2-6**.
+`bash tool/verify.sh` green: 531 Dart tests, 33 Kotlin, zero analyzer issues at
+`--fatal-warnings --fatal-infos`, format, token lint, copy lint and privacy
+checks passing. Debug and release APKs build.
 
-**Resume at P2-5** (the shared `rep_parity.json` fixture). Then P2-6 onward.
-All of Phase 3 (iOS) and Phase 4 remain.
+**Resume at P2-7** — the Kotlin mission engine. It is the largest single task in
+the plan: `MissionService`, `PoseAnalyzer`, the Kotlin port of the rep state
+machine, and the `PreviewView` factory. Budget a full session for it.
 
-**Why it stopped:** the session ran out of working context, not a blocker.
+**P2-7 has everything it needs waiting:**
+- `test/fixtures/rep_parity.json` — 21 adversarial cases the Kotlin port must
+  match exactly. Read the `note` field first: it stores **coordinates, not
+  angles** (so broken angle maths cannot pass), `expectedHints` records hint
+  **changes** (collapse consecutive duplicates), and frames with `repeat` stand
+  for that many identical samples `stepMs` apart.
+- A jumping-jack gotcha is commented in the generator: a jack's **rest position
+  is the DOWN gate**, unlike a squat. Calibrating at rest leaves the machine
+  mid-rep and the first arms-overhead legitimately counts. A port that
+  "corrects" this will fail the fixture.
+- The build plan is explicit: divergence is a **port bug, fix the port, not the
+  fixture**.
+- `MissionService` is currently a stub from S-1. `android/app/src/debug/kotlin/`
+  is wired up for the P2-13 HUD and P2-19 recorder.
+- `lib/platform/mission_preview_view.dart` does not exist yet — it wraps the
+  native PlatformView P2-7 registers.
+
+**Known duplication to resolve at P2-17:** `FormValidator` (P2-4) and
+`RepStateMachine`'s inline `_simpleFormHint`/`_pushupFormHint` are two
+implementations of the same rule. The build plan assigns the integration to
+P2-17; until then they can drift.
 
 **Needs a human eye — both in `DECISIONS.md`:**
-1. **The `rust` colour changed** `#C4573F` → `#D17D6A` (P1-16). The original
-   failed the design system's own 4.5:1 floor on all three surfaces and is used
-   only as text. Defensible on the spec's terms, but it is a founder-specified
-   colour.
+1. **The `rust` colour changed** `#C4573F` → `#D17D6A` (P1-16), because the
+   original failed the design system's own 4.5:1 floor on all three surfaces
+   and is used only as text.
 2. **P3-3's Swift bridge must carry `repeatDays`** or iOS ships the alarm-loss
-   bug Android fixed in P1-7. The contract doc is up to date.
+   bug Android fixed in P1-7.
 
-**Bugs the tests found that shipped code would have hidden** — worth knowing the
-pattern holds: `not_deep_enough` (P2-3) and `arms_not_up`/`feet_not_apart`
-(P2-4) were all defined hint keys with copy that **nothing could ever emit**. If
-you add a hint key, add it to `Hint.all` — `strings_test.dart` now fails the
-build if the engine's key set and the copy map diverge in either direction.
+**Pattern worth knowing:** four hint keys so far (`not_deep_enough`,
+`arms_not_up`, `feet_not_apart`, and the P2-18 placement keys) were defined in
+the contract with copy written, but nothing could emit them. If you add a hint,
+add it to `Hint.all` — `strings_test.dart` now fails the build if the engine's
+key set and the copy map diverge either way.
 
-**Testing gotchas — do not rediscover these:**
+**Testing gotchas — do not rediscover:**
 - **Widget tests use `FakeAlarmRepository`, not Drift** (`test/support/app_harness.dart`).
-  Drift's cleanup timer never advances inside `testWidgets`' FakeAsync zone, so
-  tests fail with "a Timer is still pending" or hang for ten minutes on
-  `close()`. Pumping, pumping with a duration and `runAsync` were all tried.
-- **Long screens need an explicit `surfaceSize`.** The default 800×600 leaves
-  content below the fold unrendered; a tap then finds nothing and it reads as a
-  missing widget.
+  Drift's cleanup timer never advances inside `testWidgets`' FakeAsync zone.
+- **Long screens need an explicit `surfaceSize`**; the default 800×600 leaves
+  content below the fold unrendered.
 - **`find.bySemanticsLabel` failing to disambiguate is usually a real
-  accessibility bug**, not a test problem. It caught two in P1-11.
-| P2-5 | DONE | `tool/generate_parity_fixture.dart`, `test/fixtures/rep_parity.json`, `test/domain/rep_parity_test.dart` | 21 cases, committed. **Stores raw landmark coordinates, not angles** — supplying angles would let a port with broken angle maths pass without ever computing one. Deliberately adversarial rather than happy-path: threshold jitter at both gates, mid-rep tracking dropout, too-fast/too-slow, a 30s stall, a folded torso, an empty frame, confidence exactly at the floor, a mixed set, and standing still emitting nothing. Six hint keys covered, with a test asserting the adversarial cases are present so the fixture cannot be thinned later. `expectedHints` records hint **changes** (collapse consecutive duplicates), which keeps the contract frame-rate independent. Fixture is regenerable via the committed tool. |
-| P2-6 | DONE (preview view deferred to P2-7) | `lib/platform/mission_channel.dart`, `test/platform/mission_channel_test.dart` | `start`/`stop`/`recalibrate` returning `Result`, plus the `EventChannel` stream parsed into typed `MissionEvent`s. 25 tests. **Malformed events are dropped and logged, never thrown** — with a stream test that injects a bad payload mid-stream and asserts the good events either side still arrive. That matters more here than anywhere: the alarm is ringing and the camera is up, so an exception would leave the user unable to silence it short of a reboot. Ints are widened where doubles are expected (a confidence of exactly 1 arrives as `1`, not `1.0`), and an unrecognised *phase* keeps the event rather than discarding a completed rep over one unknown string. `mission_preview_view.dart` needs the native `PlatformView` and lands with P2-7. |
+  accessibility bug**, not a test problem.
 
 ## DEFERRED WORK — pick up when Phase 2 is done
 
