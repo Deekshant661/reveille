@@ -15,6 +15,11 @@ abstract final class Motion {
   /// define the default.
   static const Duration abortHold = Duration(seconds: 10);
 
+  /// How far out the onboarding test alarm is scheduled. A product constant
+  /// like [abortHold] rather than a motion token, and it lives here for the
+  /// same reason: it is a duration, and exactly one place should define it.
+  static const Duration testAlarmLead = Duration(seconds: 60);
+
   static const Curve easeOut = Curves.easeOutCubic;
   static const Curve easeOutLong = Curves.easeOutQuint;
 
