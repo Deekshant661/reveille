@@ -40,6 +40,13 @@ android {
         getByName("test") { kotlin.srcDir("src/test/kotlin") }
     }
 
+    buildFeatures {
+        // MissionPlugin reads BuildConfig.DEBUG to decide whether the
+        // tuning-HUD fields cross the channel, so debug diagnostics cannot
+        // reach a release build.
+        buildConfig = true
+    }
+
     testOptions {
         unitTests {
             // android.util.Log is a stub on the JVM and throws "not mocked".

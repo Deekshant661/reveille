@@ -1,0 +1,255 @@
+package dev.reveille.mission
+
+import android.annotation.SuppressLint
+import android.util.Log
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.pose.Pose
+import com.google.mlkit.vision.pose.PoseDetection
+import com.google.mlkit.vision.pose.PoseLandmark
+import com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions
+
+/**
+ * Camera frames in, [RepEvent]s out.
+ *
+ * Owns the ML Kit detector and the rep engine, and nothing else — no camera
+ * binding (that is [MissionService]) and no channel plumbing (that is
+ * [MissionPlugin]). Keeping it that way is what lets the throttling and
+ * landmark-conversion logic be reasoned about without a device.
+ *
+ * Choices carried from docs/05_NATIVE_CONTRACTS.md:
+ * - The **accurate** detector, in stream mode. The fast model's confidence is
+ *   too low to trust for horizontal bodies, which is central to pushups.
+ * - Events throttled to 10Hz, **except rep completions and errors**, which are
+ *   never dropped. A swallowed rep is a user doing the same squat twice.
+ * - `ImageProxy.close()` on every path including failure; a leaked proxy
+ *   stalls the pipeline after a handful of frames.
+ *
+ * **No frame or image ever leaves this class.** Landmarks only.
+ */
+class PoseAnalyzer(
+    exercise: String,
+    repTarget: Int,
+    private val onEvent: (MissionEventPayload) -> Unit,
+) : ImageAnalysis.Analyzer {
+
+    private val profile = ExerciseProfile.of(exercise)
+    private val machine = RepStateMachine(profile, repTarget).also { it.begin() }
+
+    private val detector = PoseDetection.getClient(
+        AccuratePoseDetectorOptions.Builder()
+            .setDetectorMode(AccuratePoseDetectorOptions.STREAM_MODE)
+            .build(),
+    )
+
+    private var lastEmitMs = 0L
+    private var frameCount = 0
+    private var fpsWindowStartMs = 0L
+    private var measuredFps = 0.0
+
+    /** Frames per second over the most recent one-second window. */
+    val fps: Double get() = measuredFps
+
+    @SuppressLint("UnsafeOptInUsageError")
+    override fun analyze(proxy: ImageProxy) {
+        val mediaImage = proxy.image
+        if (mediaImage == null) {
+            proxy.close()
+            return
+        }
+
+        val input = InputImage.fromMediaImage(
+            mediaImage,
+            proxy.imageInfo.rotationDegrees,
+        )
+
+        detector.process(input)
+            .addOnSuccessListener { pose -> onPose(pose, proxy.width, proxy.height) }
+            .addOnFailureListener { e ->
+                Log.e(TAG, "Pose detection failed", e)
+                emit(
+                    MissionEventPayload(
+                        type = "error",
+                        phase = machine.phase.wire,
+                        reps = machine.reps,
+                        remaining = 0,
+                        confidence = 0.0,
+                    ),
+                    force = true,
+                )
+            }
+            // A completion listener rather than a branch in each callback: the
+            // proxy must be released on the failure path too.
+            .addOnCompleteListener { proxy.close() }
+    }
+
+    private fun onPose(pose: Pose, width: Int, height: Int) {
+        tickFps()
+
+        // Consumed between frames rather than mid-frame, so a recalibrate
+        // cannot land halfway through a rep and corrupt the descent baseline.
+        if (MissionCommands.consumeRecalibrate()) machine.recalibrate()
+
+        val landmarks = toLandmarks(pose, width, height)
+        val frame = PoseFrame(landmarks, System.currentTimeMillis())
+        val event = machine.process(frame) ?: return
+
+        val type = when {
+            event.repCounted && machine.phase == RepPhase.COMPLETE -> "complete"
+            event.repCounted -> "rep"
+            event.hint != null -> "hint"
+            else -> "phase"
+        }
+
+        emit(
+            MissionEventPayload(
+                type = type,
+                phase = event.phase.wire,
+                reps = event.reps,
+                remaining = event.remaining,
+                confidence = event.confidence,
+                hint = event.hint,
+                landmarks = flatten(landmarks),
+                fps = measuredFps,
+                lockedSide = machine.lockedSide?.name?.lowercase(),
+            ),
+            // Rep completions and terminal states are never throttled away.
+            force = type == "rep" || type == "complete",
+        )
+    }
+
+    /**
+     * Converts ML Kit's pixel coordinates to the normalised 0..1 space the rep
+     * engine and the parity fixture use.
+     *
+     * Every one of the 33 indices is populated, in topology order, so an
+     * absent landmark reads as zero confidence rather than shifting every
+     * later index — which would silently make the engine measure the wrong
+     * joints.
+     */
+    private fun toLandmarks(pose: Pose, width: Int, height: Int): List<Landmark> {
+        val w = if (width > 0) width.toDouble() else 1.0
+        val h = if (height > 0) height.toDouble() else 1.0
+
+        return (0 until Lm.COUNT).map { index ->
+            val lm: PoseLandmark? = pose.getPoseLandmark(index)
+            if (lm == null) {
+                Landmark(0.0, 0.0, 0.0)
+            } else {
+                Landmark(
+                    x = lm.position.x / w,
+                    y = lm.position.y / h,
+                    confidence = lm.inFrameLikelihood.toDouble(),
+                )
+            }
+        }
+    }
+
+    private fun flatten(landmarks: List<Landmark>): DoubleArray {
+        val out = DoubleArray(landmarks.size * 3)
+        for ((i, l) in landmarks.withIndex()) {
+            out[i * 3] = l.x
+            out[i * 3 + 1] = l.y
+            out[i * 3 + 2] = l.confidence
+        }
+        return out
+    }
+
+    private fun emit(payload: MissionEventPayload, force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastEmitMs < MIN_EMIT_INTERVAL_MS) return
+        lastEmitMs = now
+        onEvent(payload)
+    }
+
+    private fun tickFps() {
+        val now = System.currentTimeMillis()
+        if (fpsWindowStartMs == 0L) {
+            fpsWindowStartMs = now
+            frameCount = 0
+        }
+        frameCount++
+        val elapsed = now - fpsWindowStartMs
+        if (elapsed >= 1_000) {
+            measuredFps = frameCount * 1_000.0 / elapsed
+            fpsWindowStartMs = now
+            frameCount = 0
+        }
+    }
+
+    fun recalibrate() = machine.recalibrate()
+
+    fun close() = detector.close()
+
+    private companion object {
+        const val TAG = "PoseAnalyzer"
+
+        /** 10Hz, per the native contract. */
+        const val MIN_EMIT_INTERVAL_MS = 100L
+    }
+}
+
+/**
+ * One event as it crosses the channel.
+ *
+ * A data class rather than a raw map so the field names are checked at compile
+ * time against docs/05_NATIVE_CONTRACTS.md rather than being string literals
+ * scattered through the analyzer.
+ */
+data class MissionEventPayload(
+    val type: String,
+    val phase: String,
+    val reps: Int,
+    val remaining: Int,
+    val confidence: Double,
+    val hint: String? = null,
+    val landmarks: DoubleArray? = null,
+    val fps: Double? = null,
+    val lockedSide: String? = null,
+) {
+    fun toMap(includeDebugFields: Boolean): Map<String, Any?> = buildMap {
+        put("type", type)
+        put("phase", phase)
+        put("reps", reps)
+        put("remaining", remaining)
+        put("confidence", confidence)
+        put("hint", hint)
+        put("landmarks", landmarks?.toList())
+        if (includeDebugFields) {
+            put("fps", fps)
+            put("lockedSide", lockedSide)
+        }
+    }
+
+    // Generated equals/hashCode would compare the DoubleArray by identity.
+    // Overridden so the analyzer's tests can compare payloads by value.
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is MissionEventPayload) return false
+        return type == other.type &&
+            phase == other.phase &&
+            reps == other.reps &&
+            remaining == other.remaining &&
+            confidence == other.confidence &&
+            hint == other.hint &&
+            landmarks.contentEqualsOrNull(other.landmarks) &&
+            fps == other.fps &&
+            lockedSide == other.lockedSide
+    }
+
+    override fun hashCode(): Int {
+        var result = type.hashCode()
+        result = 31 * result + phase.hashCode()
+        result = 31 * result + reps
+        result = 31 * result + remaining
+        result = 31 * result + confidence.hashCode()
+        result = 31 * result + (hint?.hashCode() ?: 0)
+        result = 31 * result + (landmarks?.contentHashCode() ?: 0)
+        return result
+    }
+}
+
+private fun DoubleArray?.contentEqualsOrNull(other: DoubleArray?): Boolean =
+    if (this == null || other == null) this == null && other == null
+    else this.contentEquals(other)
