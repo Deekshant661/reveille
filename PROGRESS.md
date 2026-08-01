@@ -58,38 +58,37 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 This is **not** the Phase 5 handover. The build did not reach Phase 5.
 
-**Complete and verified:** Phase S (S-1 – S-3), Phase 0 (P0-1 – P0-13, plus the
-P0-8b golden), and **P1-1 through P1-9**. Every one has its verification command
-passing. `bash tool/verify.sh` is green end to end: 285 Dart tests, 33 Kotlin
-tests, zero analyzer issues at `--fatal-warnings --fatal-infos`, format clean,
-token lint, copy lint and privacy checks all passing. Debug and release APKs
-both build.
+**Complete and verified:** Phase S (S-1 – S-3), Phase 0 (P0-1 – P0-13 plus the
+P0-8b golden), and **P1-1 through P1-11**. `bash tool/verify.sh` is green end to
+end: 333 Dart tests, 33 Kotlin tests, zero analyzer issues at
+`--fatal-warnings --fatal-infos`, format, token lint, copy lint and privacy
+checks all passing. Debug and release APKs both build.
 
-**Not started:** P1-10 through P1-17 (the screens, permission wizard,
-accessibility pass and alarm test plan), all of Phase 2 (the mission engine,
-the Kotlin rep-engine port, and the pushup work), all of Phase 3 (iOS), and all
-of Phase 4 (launch prep).
+**Not started:** P1-12 (permission wizard) through P1-17, all of Phase 2 (the
+mission engine, the Kotlin rep-engine port, the pushup work), all of Phase 3
+(iOS), all of Phase 4 (launch prep). **Resume at P1-12.**
 
 **Why it stopped:** the agent session ran out of working context, not a
-technical blocker. Every task above was committed only after its verification
-passed, so the tree is clean and resumable. **Resume at P1-10.**
+technical blocker. Every task was committed only after its verification passed.
 
-**Partial, and needing finishing before Phase 2:**
-- **P1-8** — the native side is done (ring route fixed, wake lock tested), but
-  the Flutter ring *screen* is not built. It needs the router, which P1-10
-  introduces. Do it alongside P1-10.
+**Nothing is left partial.** P1-8's Flutter half landed with P1-10, and both
+seed correctness bugs from S-3 are fixed.
 
-**Both seed correctness bugs from S-3 are now fixed**, in P1-6/P1-7 and P1-8
-respectively — the repeat-loss bug and the wrong-route bug. Neither is
-outstanding any more.
-
-**Read before writing code:**
-1. `DECISIONS.md` — 14 entries. The ML Kit network-permission find (P0-13) and
-   the channel-contract extension (P1-7) are the two that change what you can
-   assume.
-2. **`docs/05_NATIVE_CONTRACTS.md` is now out of date.** P1-7 added a ninth
-   `schedule` argument, `repeatDays`. The doc says it wins when in doubt, so it
-   should be reconciled, and the Swift bridge in P3-3 must carry the field.
+**Things a resuming engineer needs to know:**
+1. **Widget tests use `FakeAlarmRepository`, not Drift** — see
+   `test/support/app_harness.dart`. Drift schedules a zero-duration cleanup
+   timer when its last stream subscriber goes away; `testWidgets` runs inside a
+   FakeAsync zone that never advances it, so tests either fail with "a Timer is
+   still pending" or hang for ten minutes awaiting `close()`. Pumping, pumping
+   with a duration, and `runAsync` were all tried. The Drift layer is covered
+   properly at `test/data/`.
+2. **Widget tests on long screens need `surfaceSize`.** The default 800×600
+   leaves anything below the fold unrendered, so a tap finds nothing and it
+   looks like a missing widget rather than a small viewport.
+3. `DECISIONS.md` — 14 entries. The ML Kit network-permission find (P0-13) and
+   the P1-7 contract extension are the two that change what you can assume.
+4. `docs/05_NATIVE_CONTRACTS.md` is now **up to date** — `repeatDays` is
+   documented, and P3-3's Swift bridge must carry it.
 
 ## Environment notes
 
