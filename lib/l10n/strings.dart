@@ -37,6 +37,12 @@ abstract final class AlarmListStrings {
   static String disableAlarmSemantics(String time) => 'Disable the $time alarm';
   static String editAlarmSemantics(String time) => 'Edit the $time alarm';
 
+  /// The next-alarm hero's subtitle: `in 7h 12m · 20 squats`.
+  static String nextAlarmSubtitle({
+    required String gap,
+    required String missionSummary,
+  }) => '${inDuration(gap)} · $missionSummary';
+
   /// The secondary line on an alarm row. Joins whichever parts are present
   /// with a middot, so a labelled alarm reads `Gym · 20 squats` and an
   /// unlabelled one reads `Mon–Fri · 20 squats`.
