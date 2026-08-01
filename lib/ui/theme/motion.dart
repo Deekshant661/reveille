@@ -8,6 +8,13 @@ abstract final class Motion {
   static const Duration slow = Duration(milliseconds: 420);
   static const Duration tallyStroke = Duration(milliseconds: 180);
 
+  /// How long the abort control must be held. Not a motion token in the
+  /// decorative sense — it is a product constant, and the design system calls
+  /// it out as "hold 10s to skip". It lives here because it is a duration and
+  /// because Settings lets the user lengthen it, so exactly one place should
+  /// define the default.
+  static const Duration abortHold = Duration(seconds: 10);
+
   static const Curve easeOut = Curves.easeOutCubic;
   static const Curve easeOutLong = Curves.easeOutQuint;
 
