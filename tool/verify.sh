@@ -7,7 +7,10 @@ echo "==> Formatting"
 dart format --set-exit-if-changed .
 
 echo "==> Analyzing"
-flutter analyze
+# --fatal-warnings --fatal-infos is how CLAUDE.md's "zero issues, not zero
+# errors" is actually enforced. Without them `flutter analyze` exits 0 while
+# still printing warnings and infos.
+flutter analyze --fatal-warnings --fatal-infos
 
 echo "==> Privacy"
 bash tool/check_privacy.sh

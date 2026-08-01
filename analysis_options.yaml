@@ -12,8 +12,13 @@ analyzer:
     require_trailing_commas: error
     prefer_final_locals: error
     unawaited_futures: error
-    missing_return: error
     dead_code: error
+    # CLAUDE.md: treat analyzer warnings as errors. These two are the ones the
+    # strict-inference mode raises below `error` by default, and silent
+    # inference failures in the rep engine are exactly the class of bug that
+    # would only show up as a miscount on a device.
+    inference_failure_on_function_return_type: error
+    inference_failure_on_untyped_parameter: error
   exclude:
     - "**/*.g.dart"
     - "**/*.freezed.dart"
