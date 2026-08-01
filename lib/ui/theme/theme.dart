@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'colors.dart';
+import 'typography.dart';
 
 /// The app theme. Dark only, deliberately — see docs/03_DESIGN_SYSTEM.md.
 ///
@@ -27,6 +28,8 @@ ThemeData buildReveilleTheme() {
       error: ReveilleColors.rustValue,
       onError: ReveilleColors.chalkValue,
     ),
+    fontFamily: FontFamilies.body,
+    textTheme: buildTextTheme(palette.chalk),
     extensions: const <ThemeExtension<dynamic>>[palette],
   );
 }

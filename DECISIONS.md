@@ -11,6 +11,39 @@ Reversible: yes/no
 
 ---
 
+## 2026-08-01 — P0-8 — Dropped `google_fonts`; fonts are bundled assets instead
+Options considered:
+- Keep `google_fonts` as docs/03_DESIGN_SYSTEM.md specifies ("Via
+  `google_fonts`") and accept whatever it does at runtime.
+- Keep `google_fonts` but pre-bundle the files so its cache lookup hits locally.
+- Remove the dependency and declare the three families in `pubspec.yaml`.
+
+Chose: remove it. `google_fonts` downloads font files over HTTP the first time a
+family is used, and caches them. Reveille has no network permission, so that
+request cannot succeed — the app would silently fall back to Roboto and quietly
+discard the typography the entire design direction rests on. The failure would
+be invisible in development, where the debug build *does* have the network
+permission, and would only appear in release. That is the worst possible shape
+for a bug.
+
+The design system says "via `google_fonts`", but it says it in passing while
+specifying *which faces at which axes*; the faces are the requirement and the
+delivery mechanism is not. Declaring `fonts:` in `pubspec.yaml` satisfies the
+requirement and deletes both the dependency and the failure mode.
+
+Archivo and IBM Plex Sans are shipped as **variable** fonts carrying `wght` and
+`wdth` axes. That matters: the design system's deliberate aesthetic risk is
+ultra-wide numerals, "weight 800, stretch 125%", and 125% width is only
+reachable through the `wdth` axis — a static Archivo Bold cannot express it.
+`ReveilleType` sets both axes via `FontVariation`.
+
+Verified rather than assumed: a debug APK was built and all three `.ttf` files
+confirmed present under `assets/flutter_assets/assets/fonts/`. Both families are
+SIL OFL 1.1 and the licence texts are committed beside them in `assets/fonts/`.
+Cost: about 1.3 MB of assets against the 40 MB APK budget.
+
+Reversible: yes.
+
 ## 2026-08-01 — P0-1 — `flutter run` verification replaced by widget tests
 Options considered:
 - Stand up an Android emulator to satisfy the task's literal `flutter run -d
