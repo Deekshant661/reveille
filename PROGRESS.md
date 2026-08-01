@@ -54,67 +54,38 @@ means the seed is a real head start but the task is not closeable on it alone.
 | P2-15 Side lock | **Partial** — `side_lock.dart` accumulates per-chain confidence, commits once, exposes `margin`, resets only on recalibrate. | No tests at all yet. |
 | P2-16 Signal fusion | **Partial** — three signals, confidence-weighted fusion, `signals_disagree`, scale-invariant displacement. | No tests at all yet; the two stray constants. |
 
-## WHERE THIS STOPPED — read this first
+## STOPPING POINT
 
-This is **not** the Phase 5 handover.
+**Resume at P2-10** (calibration flow). Then P2-11 onward. Phase 3 (iOS) and
+Phase 4 remain untouched.
 
-**Complete and verified:** Phase S, Phase 0, Phase 1, and **P2-1 – P2-6**.
-`bash tool/verify.sh` green: 531 Dart tests, 33 Kotlin, zero analyzer issues at
-`--fatal-warnings --fatal-infos`, format, token lint, copy lint and privacy
-checks passing. Debug and release APKs build.
+**Green:** 575 Dart tests, 39 Kotlin, `bash tool/verify.sh` exit 0. Debug and
+release APKs build.
 
-**Resume at P2-7** — the Kotlin mission engine. It is the largest single task in
-the plan: `MissionService`, `PoseAnalyzer`, the Kotlin port of the rep state
-machine, and the `PreviewView` factory. Budget a full session for it.
+**Done:** Phase S, Phase 0, Phase 1, P2-1 – P2-9, and P2-17 (pulled forward
+before the Kotlin port so the port was written once against a settled shape).
 
-**P2-7 has everything it needs waiting:**
-- `test/fixtures/rep_parity.json` — 21 adversarial cases the Kotlin port must
-  match exactly. Read the `note` field first: it stores **coordinates, not
-  angles** (so broken angle maths cannot pass), `expectedHints` records hint
-  **changes** (collapse consecutive duplicates), and frames with `repeat` stand
-  for that many identical samples `stepMs` apart.
-- A jumping-jack gotcha is commented in the generator: a jack's **rest position
-  is the DOWN gate**, unlike a squat. Calibrating at rest leaves the machine
-  mid-rep and the first arms-overhead legitimately counts. A port that
-  "corrects" this will fail the fixture.
-- The build plan is explicit: divergence is a **port bug, fix the port, not the
-  fixture**.
-- `MissionService` is currently a stub from S-1. `android/app/src/debug/kotlin/`
-  is wired up for the P2-13 HUD and P2-19 recorder.
-- `lib/platform/mission_preview_view.dart` does not exist yet — it wraps the
-  native PlatformView P2-7 registers.
+**BLOCKED-DEVICE:** the camera runtime — preview surface, real FPS, CameraX
+bind. Code is written and compiles; carried to P2-14 and P5-5.
 
-**Known duplication to resolve at P2-17:** `FormValidator` (P2-4) and
-`RepStateMachine`'s inline `_simpleFormHint`/`_pushupFormHint` are two
-implementations of the same rule. The build plan assigns the integration to
-P2-17; until then they can drift.
-
-**Needs a human eye — both in `DECISIONS.md`:**
-1. **The `rust` colour changed** `#C4573F` → `#D17D6A` (P1-16), because the
-   original failed the design system's own 4.5:1 floor on all three surfaces
-   and is used only as text.
-2. **P3-3's Swift bridge must carry `repeatDays`** or iOS ships the alarm-loss
+**Two items for human review, both in `DECISIONS.md`:**
+1. `rust` changed `#C4573F` → `#D17D6A` (P1-16): the original failed the design
+   system's own 4.5:1 floor on all three surfaces and is used only as text.
+2. P3-3's Swift bridge **must** carry `repeatDays`, or iOS ships the alarm-loss
    bug Android fixed in P1-7.
 
-**Pattern worth knowing:** four hint keys so far (`not_deep_enough`,
-`arms_not_up`, `feet_not_apart`, and the P2-18 placement keys) were defined in
-the contract with copy written, but nothing could emit them. If you add a hint,
-add it to `Hint.all` — `strings_test.dart` now fails the build if the engine's
-key set and the copy map diverge either way.
-
-**Testing gotchas — do not rediscover:**
-- **Widget tests use `FakeAlarmRepository`, not Drift** (`test/support/app_harness.dart`).
-  Drift's cleanup timer never advances inside `testWidgets`' FakeAsync zone.
-- **Long screens need an explicit `surfaceSize`**; the default 800×600 leaves
+**Gotchas that cost real time — do not rediscover:**
+- Widget tests use `FakeAlarmRepository`, not Drift; Drift's cleanup timer never
+  advances inside `testWidgets`' FakeAsync zone.
+- Screens containing `MissionPreviewView` need
+  `MissionPreviewView.suppressForTesting = true`, or the platform view fails.
+- Long screens need an explicit `surfaceSize`; the default 800×600 leaves
   content below the fold unrendered.
-- **`find.bySemanticsLabel` failing to disambiguate is usually a real
-  accessibility bug**, not a test problem.
-| P2-17 (partial, pulled forward) | DONE | `lib/domain/rep/{rep_state_machine,form_validator}.dart`, `tool/generate_parity_fixture.dart`, `test/fixtures/rep_parity.json`, `test/domain/form_validator_test.dart` | Unified the duplicate form logic **before** the Kotlin port rather than after, so the port is written once against the settled structure. `RepStateMachine`'s two inline methods now delegate to `FormValidator`. Squat and pushup behaviour is byte-identical — the parity fixture passed unchanged, which is what confirmed it. Jacks gained form checking they never had (the inline version returned null for them), and fixing the rule properly exposed that the P2-4 version was **wrong**: it re-checked "arms up", duplicating the primary abduction gate, and so fired on every frame at rest. It now catches *half* reps instead — arms-only (which passes the primary gate and would otherwise count) and feet-only. Fixture grew to 24 cases with three jack additions so the port must implement it. **Note:** the signal-provider injection P2-17 also asks for is still outstanding. |
-| P2-17 (rest, pulled forward) | DONE | `lib/domain/rep/{signal_provider,exercise_profile,rep_state_machine}.dart`, `test/domain/tuning_constants_test.dart` | Signal-provider injection. `SingleAngleSignalProvider` (squat, jack) and `FusedSignalProvider` (pushups) behind one interface; the state machine holds one and its transition logic has **zero** exercise-specific branches — enforced by a test that greps the file for `ExerciseType.`/`usesSignalFusion`/`requiresSideLock`/`isPushup`. Primary joint triples moved into the profile as data, so a new exercise is a profile entry not a new switch arm. **Parity fixture passed unchanged**, which is what proves behaviour is identical. P2-17 is now fully done, ahead of P2-7. |
-| P2-7 | DONE (device portion BLOCKED-DEVICE) | `android/.../mission/{RepEngine,RepStateMachine}.kt`, `android/app/src/test/kotlin/.../RepParityTest.kt`, `tool/generate_parity_fixture.dart`, `test/fixtures/rep_parity.json` | Kotlin port of the whole rep engine — landmarks, `angleAt`, profiles, side lock, signal fusion, form validator, signal providers, state machine. **All 27 parity cases pass**, matching the Dart reference exactly on first run, which is what porting against a settled structure bought. Verified non-vacuous by corrupting `downThreshold` 100→110 and confirming failure. That corruption test found a **real gap**: the original fixture could not discriminate the drift, because every case sat far from the gate. Three threshold-bracketing cases added (27 total) and the corruption now fails the parity test itself, not just the constants check. **Still outstanding for P2-7:** `MissionService` (still the S-1 stub), `PoseAnalyzer` (CameraX + ML Kit wiring), the `PreviewView` factory, and `lib/platform/mission_preview_view.dart`. |
-| P2-7 (camera plumbing) | DONE — runtime BLOCKED-DEVICE | `android/.../mission/{PoseAnalyzer,MissionService,MissionPlugin}.kt`, `android/.../MainActivity.kt`, `alarm/RingActivity.kt`, `android/app/build.gradle.kts`, `lib/platform/mission_preview_view.dart`, `test/platform/mission_preview_view_test.dart` | Compiles; debug APK builds. `MissionService` is its own `LifecycleOwner` (a Service has none, and binding to the activity's would tear the camera down on a config change mid-mission); 480×640, `KEEP_ONLY_LATEST`, dedicated executor, `ImageProxy` closed on every path. Events throttled to 10Hz **except reps and completions**. Landmarks fill all 33 indices in topology order so an absent one reads as zero confidence rather than shifting every later index. Debug-only HUD fields gated on `BuildConfig.DEBUG`. **BLOCKED-DEVICE:** no camera here, so the preview surface, real FPS and the CameraX bind are unverified — carried to P2-14/P5-5. |
-| P2-8 | DONE | `lib/ui/widgets/tally.dart`, `test/ui/tally_test.dart`, `test/ui/goldens/tally_complete_gate.png` | Five-bar gates, seeded per-session jitter, stroke-on animation over `tallyStroke`, earned in `chalk`, remaining pre-drawn in `sodiumDim` at 20%, single `moss` flash on completion. 21 tests at 0/1/4/5/6/20 reps plus a golden. Tested with a recording canvas that counts actual strokes rather than only photographing them — a golden alone proves the pixels have not changed, not that they were ever right. Jitter is consumed for **every** mark whether earned or pending, so a mark does not shift position as the count rises; asserted. |
-| P2-9 | DONE | `lib/ui/screens/mission/mission_screen.dart`, `lib/ui/widgets/skeleton_overlay.dart`, `lib/l10n/strings.dart`, `test/ui/mission_screen_test.dart` | Full-bleed preview, `counterHero` remaining count, `TO GO`, tally in the lower third, form hint in sodium, hold-to-abort. Skeleton overlay greys limbs below the confidence floor so the user can *see* they are out of frame rather than reading it mid-squat, and draws the non-locked pushup side at 20%. 17 tests. Two deliberate details: the hint area has **reserved height** so the abort control cannot shift under a finger mid-rep, and the counter carries a `semanticsLabel` ("12 reps to go") because a bare numeral read aloud loses the `TO GO` context a sighted user gets. |
+- `find.bySemanticsLabel` failing to disambiguate is usually a real
+  accessibility bug, not a test problem.
+- The parity fixture stores coordinates, not angles, and `expectedHints`
+  records hint *changes*. Regenerate with
+  `dart run tool/generate_parity_fixture.dart`.
 
 ## DEFERRED WORK — pick up when Phase 2 is done
 
