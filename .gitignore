@@ -1,19 +1,50 @@
+# Dart / Flutter tooling
 .dart_tool/
 .packages
 build/
 .flutter-plugins
 .flutter-plugins-dependencies
+pubspec_overrides.yaml
+
+# Editors
 *.iml
 .idea/
 .vscode/
+*.swp
+.DS_Store
+
+# iOS
 ios/Pods/
 ios/.symlinks/
 ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
 ios/Flutter/ephemeral/
+ios/Flutter/flutter_export_environment.sh
+ios/Flutter/Generated.xcconfig
+ios/Runner/GeneratedPluginRegistrant.*
+
+# Android
 android/.gradle/
+android/.kotlin/
 android/local.properties
+android/captures/
+android/**/GeneratedPluginRegistrant.java
+android/app/debug/
+android/app/profile/
+android/app/release/
+
+# Signing material. Never commit any of this.
 android/key.properties
+key.properties
 *.jks
 *.keystore
+*.p12
+*.mobileprovision
+
+# Secrets and noise
 .env
 *.log
+
+# NOTE: *.g.dart and *.freezed.dart are deliberately NOT ignored.
+# Drift and Freezed output is committed so a clean clone builds and the test
+# suite runs without a build_runner pass first. Do not add them here.
