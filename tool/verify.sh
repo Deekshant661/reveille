@@ -18,6 +18,9 @@ if grep -rn --include='*.dart' -E '(^|[^a-zA-Z0-9_.])print\(' lib/; then
   exit 1
 fi
 
+echo "==> Design tokens (P0-9 — no hardcoded colours, styles or sizes in lib/ui/)"
+dart run tool/check_tokens.dart
+
 echo "==> Privacy"
 bash tool/check_privacy.sh
 

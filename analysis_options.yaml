@@ -22,6 +22,10 @@ analyzer:
   exclude:
     - "**/*.g.dart"
     - "**/*.freezed.dart"
+    # Deliberately non-compliant sample code that the token lint's own tests
+    # run against. It is fixture text, not source, and analysing it would
+    # report the very violations it exists to contain.
+    - "test/fixtures/token_lint/**"
 
 linter:
   rules:
