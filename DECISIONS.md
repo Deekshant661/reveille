@@ -11,6 +11,35 @@ Reversible: yes/no
 
 ---
 
+## 2026-08-02 — P1-16 — Lightened the `rust` token from `#C4573F` to `#D17D6A`
+Options considered:
+- Keep the spec's hex and accept the contrast failure.
+- Keep the hex and only use `rust` on backgrounds where it passes.
+- Lighten the token, preserving hue and saturation.
+
+Chose: lighten it. Computing the WCAG ratios for every text token against every
+surface showed `rust` failing the design system's own 4.5:1 floor on all three:
+4.29 on `ink`, 3.70 on `slate`, 3.18 on `slateHi`. It is used exclusively as
+text — the delete button, the aborted-session label in stats, the alarm failure
+notice — so there is no "decorative use" reading that would let it off.
+
+The design system already states the rule for this exact situation, about a
+different token: "Verify `chalkMute` on `slate` passes; if it doesn't, lighten
+`chalkMute`, don't lower the bar." Applying the same rule to `rust` was the
+obvious move.
+
+Only lightness changed; hue (0.0301 → 0.0307 in HLS) and saturation are
+preserved, so it still reads as the same red. New ratios: 6.14 / 5.31 / 4.56.
+
+`docs/03_DESIGN_SYSTEM.md`'s colour table was updated to match, with a note
+saying why, so the doc and the code do not disagree.
+
+Worth flagging for human review at Phase 5: this is a visible palette change to
+a design the founder specified. It is defensible on the spec's own terms, but it
+is a change to their colour.
+
+Reversible: yes, at the cost of failing the accessibility floor.
+
 ## 2026-08-02 — P1-7 — Repeating alarms roll forward at FIRE time, and `schedule` gains a `repeatDays` argument
 Options considered:
 - Keep the seeded design: drop the alarm from the native mirror when it fires

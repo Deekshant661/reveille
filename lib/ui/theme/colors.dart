@@ -33,7 +33,16 @@ class ReveilleColors extends ThemeExtension<ReveilleColors> {
   static const Color chalkValue = Color(0xFFEFE9DC);
   static const Color chalkMuteValue = Color(0xFF8D93A1);
   static const Color mossValue = Color(0xFF5FA987);
-  static const Color rustValue = Color(0xFFC4573F);
+
+  /// Lightened from the spec's #C4573F in P1-16.
+  ///
+  /// The original cleared only 4.29:1 on `ink`, 3.70 on `slate` and 3.18 on
+  /// `slateHi`, all below the 4.5:1 floor, and it is used exclusively as text
+  /// (the delete button, the aborted-session label, the alarm failure notice).
+  /// The design system's own instruction for `chalkMute` applies here — lighten
+  /// the token, do not lower the bar. Hue and saturation are preserved; only
+  /// lightness moved. Now 6.14 / 5.31 / 4.56.
+  static const Color rustValue = Color(0xFFD17D6A);
 
   /// App background.
   final Color ink;

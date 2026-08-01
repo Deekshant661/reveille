@@ -33,7 +33,7 @@ values anywhere in the codebase.
 | `chalk` | `#EFE9DC` | Primary text, tally marks |
 | `chalkMute` | `#8D93A1` | Secondary text, labels, inactive |
 | `moss` | `#5FA987` | Success only. Mission complete. Never decorative. |
-| `rust` | `#C4573F` | Destructive: delete alarm, abort mission |
+| `rust` | `#D17D6A` | Destructive: delete alarm, abort mission. Lightened from `#C4573F` in P1-16 — the original failed the 4.5:1 floor on all three surfaces. |
 
 Amber-on-indigo carries every screen. Do not introduce a second accent hue. If
 something needs emphasis and amber is taken, use weight or scale instead.

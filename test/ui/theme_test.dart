@@ -49,7 +49,9 @@ void main() {
         'chalk': (c.chalk, const Color(0xFFEFE9DC)),
         'chalkMute': (c.chalkMute, const Color(0xFF8D93A1)),
         'moss': (c.moss, const Color(0xFF5FA987)),
-        'rust': (c.rust, const Color(0xFFC4573F)),
+        // Lightened in P1-16 to clear the 4.5:1 contrast floor; see
+        // DECISIONS.md and the note in colors.dart.
+        'rust': (c.rust, const Color(0xFFD17D6A)),
       };
 
       expect(expected, hasLength(10), reason: 'the spec table has 10 rows');
