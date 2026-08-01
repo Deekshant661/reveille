@@ -49,18 +49,26 @@ else
 fi
 
 echo "==> Checking for network code in lib/"
-if grep -rnE "https?://|HttpClient|dart:io.*Socket|package:http" lib/ 2>/dev/null \
+# Socket is matched on its own rather than only next to a dart:io import, since
+# the import is usually on a different line from the use.
+if grep -rnE "https?://|HttpClient|WebSocket|[^a-zA-Z]Socket\(|package:http" lib/ 2>/dev/null \
    | grep -v "schemas.android.com" ; then
   echo "FAIL: network usage found in lib/"
   fail=1
 fi
 
 echo "==> Checking for banned dependencies"
-BANNED="firebase|sentry|amplitude|mixpanel|segment|crashlytics|appsflyer|onesignal|posthog"
-if grep -inE "$BANNED" pubspec.yaml 2>/dev/null; then
-  echo "FAIL: analytics or crash-reporting dependency found."
-  fail=1
-fi
+# pubspec.lock, not pubspec.yaml: the lockfile lists TRANSITIVE dependencies
+# too. An analytics SDK pulled in by something else is exactly the case a
+# direct-dependency check cannot see, and is how these things actually arrive.
+BANNED="firebase|sentry|amplitude|mixpanel|segment|crashlytics|appsflyer|onesignal|posthog|datadog|bugsnag|instabana|newrelic"
+for manifest in pubspec.yaml pubspec.lock; do
+  [ -f "$manifest" ] || continue
+  if grep -inE "$BANNED" "$manifest" 2>/dev/null; then
+    echo "FAIL: analytics or crash-reporting dependency found in $manifest."
+    fail=1
+  fi
+done
 
 echo "==> Checking for AGPL dependencies"
 if grep -in "ultralytics" pubspec.yaml android/ 2>/dev/null; then
