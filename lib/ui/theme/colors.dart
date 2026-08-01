@@ -1,4 +1,5 @@
-import 'package:flutter/widgets.dart';
+// material.dart, not widgets.dart: ThemeExtension and Theme both live there.
+import 'package:flutter/material.dart';
 
 /// The palette. No hex value appears anywhere else in the codebase.
 ///
@@ -8,17 +9,31 @@ import 'package:flutter/widgets.dart';
 @immutable
 class ReveilleColors extends ThemeExtension<ReveilleColors> {
   const ReveilleColors({
-    this.ink = const Color(0xFF0B1120),
-    this.slate = const Color(0xFF172033),
-    this.slateHi = const Color(0xFF212C42),
-    this.bruise = const Color(0xFF3D3159),
-    this.sodium = const Color(0xFFFF9130),
-    this.sodiumDim = const Color(0xFF8A5220),
-    this.chalk = const Color(0xFFEFE9DC),
-    this.chalkMute = const Color(0xFF8D93A1),
-    this.moss = const Color(0xFF5FA987),
-    this.rust = const Color(0xFFC4573F),
+    this.ink = inkValue,
+    this.slate = slateValue,
+    this.slateHi = slateHiValue,
+    this.bruise = bruiseValue,
+    this.sodium = sodiumValue,
+    this.sodiumDim = sodiumDimValue,
+    this.chalk = chalkValue,
+    this.chalkMute = chalkMuteValue,
+    this.moss = mossValue,
+    this.rust = rustValue,
   });
+
+  // The only hex literals in the codebase. Exposed as statics as well as
+  // instance fields because Material's ColorScheme needs const values at a
+  // point where there is no BuildContext to read the extension from.
+  static const Color inkValue = Color(0xFF0B1120);
+  static const Color slateValue = Color(0xFF172033);
+  static const Color slateHiValue = Color(0xFF212C42);
+  static const Color bruiseValue = Color(0xFF3D3159);
+  static const Color sodiumValue = Color(0xFFFF9130);
+  static const Color sodiumDimValue = Color(0xFF8A5220);
+  static const Color chalkValue = Color(0xFFEFE9DC);
+  static const Color chalkMuteValue = Color(0xFF8D93A1);
+  static const Color mossValue = Color(0xFF5FA987);
+  static const Color rustValue = Color(0xFFC4573F);
 
   /// App background.
   final Color ink;

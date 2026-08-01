@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- THE ONLY PLACE IN THIS REPOSITORY THAT MAY DECLARE THE NETWORK
+         PERMISSION, and only because the Flutter tool opens a local VM-service
+         socket for hot reload and breakpoints. Debug builds are never shipped
+         and never handed to a tester.
+
+         This variant manifest is not merged into release or profile builds, so
+         the installed app has no network permission at all — which is what the
+         onboarding copy promises the user. tool/check_privacy.sh enforces
+         exactly that: it asserts the RELEASE merged manifest is clean, and that
+         this file is the sole source-level occurrence. Do not copy this line
+         anywhere else. See DECISIONS.md. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+</manifest>

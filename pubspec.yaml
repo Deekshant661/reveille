@@ -4,31 +4,42 @@ publish_to: none
 version: 0.1.0+1
 
 environment:
-  sdk: ">=3.4.0 <4.0.0"
-  flutter: ">=3.24.0"
+  sdk: ">=3.12.0 <4.0.0"
+  flutter: ">=3.44.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  flutter_riverpod: ^2.5.1
-  go_router: ^14.2.0
-  drift: ^2.18.0
-  sqlite3_flutter_libs: ^0.5.20
-  sqlcipher_flutter_libs: ^0.6.0
+  flutter_riverpod: ^3.4.2
+  go_router: ^17.3.0
+  drift: ^2.34.3
+  sqlite3: ^3.5.0
   path_provider: ^2.1.3
-  flutter_secure_storage: ^9.2.2
-  google_fonts: ^6.2.1
-  permission_handler: ^11.3.1
-  device_info_plus: ^10.1.0
-  timezone: ^0.9.4
+  flutter_secure_storage: ^10.3.1
+  google_fonts: ^8.2.1
+  permission_handler: ^13.0.0
+  device_info_plus: ^13.2.0
+  timezone: ^0.11.1
+  freezed_annotation: ^3.1.0
+  json_annotation: ^4.9.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^4.0.0
-  drift_dev: ^2.18.0
+  flutter_lints: ^6.0.0
+  drift_dev: ^2.34.0
   build_runner: ^2.4.11
+  freezed: ^3.2.3
+  json_serializable: ^6.9.5
   mocktail: ^1.0.4
+
+# SQLCipher rather than stock SQLite. package:sqlite3 v3 selects the encrypted
+# build through a Dart build hook; the old sqlite3_flutter_libs /
+# sqlcipher_flutter_libs packages are end-of-life no-ops as of v3 and are gone.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlcipher
 
 flutter:
   uses-material-design: true

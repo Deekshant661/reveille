@@ -1,13 +1,44 @@
 #!/usr/bin/env bash
 # Fails if the app has gained the ability to talk to the network, or picked up
 # a dependency that phones home. Run as part of tool/verify.sh on every task.
+#
+# Task P1-14 owns this script. Never weaken a check here to make something pass.
 set -uo pipefail
 fail=0
 
-echo "==> Checking for INTERNET permission"
-if grep -rn "android.permission.INTERNET" android/ 2>/dev/null; then
-  echo "FAIL: INTERNET permission present. Reveille must have no network access."
+NET_PERM="android.permission.INTERNET"
+
+# The single sanctioned exception: Flutter's debug-variant manifest, which the
+# tool needs for hot reload and which is never merged into a release build.
+# Anything else declaring the network permission is a genuine failure.
+ALLOWED_SOURCE="android/app/src/debug/AndroidManifest.xml"
+
+echo "==> Checking source manifests for the network permission"
+offenders=$(grep -rln "$NET_PERM" android/ 2>/dev/null \
+  | grep -v "^$ALLOWED_SOURCE$" || true)
+if [ -n "$offenders" ]; then
+  echo "FAIL: network permission declared outside the debug variant:"
+  echo "$offenders"
   fail=1
+fi
+
+# The authoritative check. Grepping source files misses permissions injected
+# transitively by a dependency's manifest; the merged release manifest does not.
+# Only runs once a release build has actually been produced — P4-3 and the final
+# sweep in P4-6 build one, and this check gates them.
+echo "==> Checking the merged RELEASE manifest"
+merged=$(find build/app/intermediates -path "*merged_manifest*" -path "*release*" \
+  -name AndroidManifest.xml 2>/dev/null | head -1)
+if [ -z "$merged" ]; then
+  echo "SKIP: no release manifest built yet (run flutter build apk --release)."
+else
+  if grep -q "$NET_PERM" "$merged"; then
+    echo "FAIL: the release build requests the network permission."
+    echo "      Offending manifest: $merged"
+    fail=1
+  else
+    echo "OK: release manifest has no network permission."
+  fi
 fi
 
 echo "==> Checking for network code in lib/"

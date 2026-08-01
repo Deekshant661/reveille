@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The Flutter template declares the network permission here so the
+         tooling can attach to a profile-mode app. We deliberately do not.
+
+         Profile mode is what we hand to anyone measuring the app, and it must
+         carry exactly the permission set that ships. Performance work in P2-14
+         and P5-5 reads the in-app tuning HUD, which needs no debugger
+         connection. Debug builds keep the permission; see
+         android/app/src/debug/AndroidManifest.xml and DECISIONS.md. -->
+</manifest>

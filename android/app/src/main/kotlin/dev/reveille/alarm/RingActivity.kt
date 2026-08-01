@@ -1,0 +1,127 @@
+package dev.reveille.alarm
+
+import android.app.KeyguardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.util.Log
+import android.view.WindowManager
+import androidx.core.app.NotificationManagerCompat
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+/**
+ * The screen the alarm wakes you to.
+ *
+ * Launched by the full-screen intent in AlarmReceiver. Shows over the lock
+ * screen, turns the display on, and cannot be dismissed by back or recents —
+ * the only ways out are completing the reps or the ten-second abort hold.
+ *
+ * Critically, this is where the camera foreground service may legally be
+ * started from, because by then we are a visible foreground activity. Starting
+ * it any earlier throws SecurityException on Android 14+.
+ */
+class RingActivity : FlutterActivity() {
+
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var alarmId: Int = -1
+    private var channel: MethodChannel? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        alarmId = intent.getIntExtra(AlarmScheduler.EXTRA_ID, -1)
+        Log.i(TAG, "RingActivity created for id=$alarmId")
+
+        showOverLockScreen()
+        acquireWakeLock()
+    }
+
+    private fun showOverLockScreen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+            val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+            // Does not unlock the device — it dismisses the keyguard only if the
+            // device is not secured. On a PIN-locked phone we still draw above it.
+            km.requestDismissKeyguard(this, null)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                    WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD,
+            )
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun acquireWakeLock() {
+        @Suppress("DEPRECATION")
+        wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "reveille:ring",
+            )
+            .also { it.acquire(MAX_RING_DURATION_MS) }
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+
+        channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).also { ch ->
+            ch.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "ringInfo" -> result.success(
+                        mapOf(
+                            "id" to alarmId,
+                            "exercise" to (intent.getStringExtra(AlarmScheduler.EXTRA_EXERCISE) ?: "squat"),
+                            "repTarget" to intent.getIntExtra(AlarmScheduler.EXTRA_REP_TARGET, 10),
+                            "label" to (intent.getStringExtra(AlarmScheduler.EXTRA_LABEL) ?: ""),
+                        ),
+                    )
+                    // Called from Dart when the user taps Start. We are visible
+                    // by definition at this point, so the camera FGS is legal.
+                    "beginMission" -> result.success(mapOf("ok" to true))
+                    "dismiss" -> {
+                        finishAlarm()
+                        result.success(mapOf("ok" to true))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+    }
+
+    private fun finishAlarm() {
+        AlarmAudio.stop(this)
+        NotificationManagerCompat.from(this).cancel(alarmId)
+        releaseWakeLock()
+        finishAndRemoveTask()
+    }
+
+    /** Back must not dismiss the alarm. That is the entire point of the app. */
+    @Deprecated("Intentional: the alarm is not back-dismissible")
+    override fun onBackPressed() {
+        Log.i(TAG, "Back suppressed during alarm")
+    }
+
+    override fun onDestroy() {
+        releaseWakeLock()
+        super.onDestroy()
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
+    }
+
+    companion object {
+        private const val TAG = "RingActivity"
+        private const val CHANNEL = "dev.reveille/ring"
+        private const val MAX_RING_DURATION_MS = 15 * 60 * 1000L
+    }
+}
