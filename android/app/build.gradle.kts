@@ -40,6 +40,16 @@ android {
         getByName("test") { kotlin.srcDir("src/test/kotlin") }
     }
 
+    testOptions {
+        unitTests {
+            // android.util.Log is a stub on the JVM and throws "not mocked".
+            // The alarm classes log on their error paths, and those are exactly
+            // the paths worth testing, so let the stubs return defaults instead
+            // of pulling in Robolectric for the sake of a logger.
+            isReturnDefaultValues = true
+        }
+    }
+
     buildTypes {
         release {
             // TODO(P4-3): real signing config read from key.properties.

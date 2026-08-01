@@ -26,7 +26,7 @@ import io.flutter.plugin.common.MethodChannel
  */
 class RingActivity : FlutterActivity() {
 
-    private var wakeLock: PowerManager.WakeLock? = null
+    private var wakeLock: WakeLockHolder? = null
     private var alarmId: Int = -1
     private var channel: MethodChannel? = null
 
@@ -61,13 +61,34 @@ class RingActivity : FlutterActivity() {
 
     private fun acquireWakeLock() {
         @Suppress("DEPRECATION")
-        wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
+        val platformLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
             .newWakeLock(
                 PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
                 "reveille:ring",
             )
-            .also { it.acquire(MAX_RING_DURATION_MS) }
+
+        wakeLock = WakeLockHolder(
+            object : WakeLockHolder.Lock {
+                override fun acquire(timeoutMs: Long) = platformLock.acquire(timeoutMs)
+                override fun release() = platformLock.release()
+                override val isHeld: Boolean get() = platformLock.isHeld
+            },
+        ).also { it.acquire(MAX_RING_DURATION_MS) }
     }
+
+    /**
+     * Boots Flutter straight onto the ring route.
+     *
+     * The seed omitted this, so the engine started at "/" and a firing alarm
+     * would have woken the user to the alarm-list screen — review item 2 in
+     * DECISIONS.md. The alarm id travels in the route so the Dart side can load
+     * the right mission without a round trip over the method channel before it
+     * can draw anything.
+     */
+    override fun getInitialRoute(): String = "/ring/" + intent.getIntExtra(
+        AlarmScheduler.EXTRA_ID,
+        -1,
+    )
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -114,8 +135,23 @@ class RingActivity : FlutterActivity() {
         super.onDestroy()
     }
 
+    /**
+     * Belt and braces. onDestroy is not guaranteed to run if the process is
+     * killed, and on an alarm app a leaked SCREEN_BRIGHT lock means a flat
+     * battery by the next morning.
+     */
+    override fun onStop() {
+        if (isFinishing) releaseWakeLock()
+        super.onStop()
+    }
+
+    /**
+     * Called from finishAlarm(), onDestroy() and onPause(). [WakeLockHolder]
+     * makes repeated calls harmless, so every exit path can release
+     * unconditionally rather than each one having to reason about the others.
+     */
     private fun releaseWakeLock() {
-        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock?.release()
         wakeLock = null
     }
 
