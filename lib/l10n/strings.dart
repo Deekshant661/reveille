@@ -280,8 +280,8 @@ abstract final class OnboardingStrings {
   // Notifications
   static const String notificationsTitle = 'Notifications';
   static const String notificationsBody =
-      'The alarm rings through a notification. Without this permission it '
-      'cannot reach you.';
+      'The alarm rings through a notification, the same way the built-in '
+      'clock does.';
   static const String notificationsAllow = 'Allow notifications';
 
   // Exact alarm
@@ -342,6 +342,48 @@ abstract final class OnboardingStrings {
 
   static String oemCopy(String profile) =>
       oemInstructions[profile] ?? oemGeneric;
+
+  /// Per-step copy for the wizard, so a screen is a lookup rather than a
+  /// switch statement duplicated across six widgets.
+  static const Map<String, ({String title, String body, String action})>
+  permissionCopy = <String, ({String title, String body, String action})>{
+    'camera': (title: cameraTitle, body: cameraBody, action: cameraAllow),
+    'notifications': (
+      title: notificationsTitle,
+      body: notificationsBody,
+      action: notificationsAllow,
+    ),
+    'exactAlarm': (
+      title: exactAlarmTitle,
+      body: exactAlarmBody,
+      action: exactAlarmAllow,
+    ),
+    'fullScreenIntent': (title: fsiTitle, body: fsiBody, action: fsiAllow),
+    'batteryExemption': (
+      title: batteryTitle,
+      body: batteryBody,
+      action: batteryAllow,
+    ),
+    'oemAutostart': (title: oemTitle, body: oemGeneric, action: openSettings),
+  };
+
+  /// Shown on the steps that are not strictly required, so a user who declines
+  /// knows exactly what they are trading away rather than guessing.
+  static const String consequenceNotifications =
+      'Without this the alarm cannot reach you at all.';
+  static const String consequenceExactAlarm =
+      'Without this the alarm may fire late.';
+  static const String consequenceFsi =
+      'Without this the alarm rings, but does not take over the screen.';
+  static const String consequenceBattery =
+      'Without this the alarm may be delayed by hours.';
+  static const String consequenceOem =
+      'Without this the alarm may not survive a reboot.';
+  static const String consequenceCamera =
+      'Reveille cannot count reps without it, so the alarm could not be '
+      'stopped. This one is required.';
+
+  static const String allDoneTitle = 'Ready';
 
   // Test alarm
   static const String testAlarmTitle = 'Prove it works';

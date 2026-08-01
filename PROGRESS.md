@@ -89,6 +89,7 @@ seed correctness bugs from S-3 are fixed.
    the P1-7 contract extension are the two that change what you can assume.
 4. `docs/05_NATIVE_CONTRACTS.md` is now **up to date** — `repeatDays` is
    documented, and P3-3's Swift bridge must carry it.
+| P1-12 | DONE | `lib/platform/permissions_channel.dart`, `lib/ui/screens/onboarding/{permission_step,permission_wizard}.dart`, `lib/l10n/strings.dart`, `test/ui/permission_wizard_test.dart` | Six sequential screens in the documented order, each stating its purpose **and what declining costs** rather than implying everything is mandatory. Camera alone is `isRequired` and has no skip — skipping it yields an alarm that cannot be silenced — and it carries the privacy promise, because that is the permission a user is right to question and the decision point is the only moment the promise matters. OEM step resolves `Build.MANUFACTURER` to a profile; 40 tests including one per vendor asserting non-generic copy that names the actual setting. Writing the tests found two real defects: the notifications body duplicated its own consequence line, and pressing Continue on an already-granted permission re-requested it. |
 
 ## DEFERRED WORK — pick up when Phase 2 is done
 
