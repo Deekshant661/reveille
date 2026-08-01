@@ -6,6 +6,28 @@ Claude Code appends one row per completed task. Do not edit by hand.
 |---|---|---|---|
 | S-1 | DONE | `pubspec.yaml`, `android/**`, `lib/main.dart`, `lib/app.dart`, `lib/ui/theme/{colors,theme}.dart`, `tool/check_privacy.sh` | Seed compiles. `flutter analyze` clean; `./gradlew assembleDebug` and `flutter build apk --release` both succeed. Five decisions logged in `DECISIONS.md`. |
 | S-2 | DONE | `test/domain/rep_state_machine_test.dart` | 19/19 green. All five failures traced to one sign error in the test's `squatFrame()` fixture, not to `RepStateMachine`; `lib/` was not touched. Added two guard tests over the fixture itself. `bash tool/verify.sh` passes end to end. |
+| S-3 | DONE | `DECISIONS.md`, `PROGRESS.md` | Seed reviewed. Seven disagreements logged rather than silently changed, each routed to the task that fixes it; two are correctness bugs that would cost a missed alarm (repeat-loss on an incomplete mission, and the ring screen opening the wrong route). Seed-coverage table above. No code changed. |
+
+## Seed coverage against the build plan
+
+What the seeded code already delivers, and what each task still owes. "Partial"
+means the seed is a real head start but the task is not closeable on it alone.
+
+| Task | Seed coverage | Still owed |
+|---|---|---|
+| P0-1 Project scaffold | **Partial** — S-1 generated the platform tree, package `dev.reveille`, minSdk 26, counter demo deleted. | Full directory tree per architecture doc with `.gitkeep`s; iOS deployment target 26.0. |
+| P0-2 Git hygiene | **Partial** — root and `android/.gitignore` cover `.dart_tool`, `build/`, keystores, `key.properties`, `.env`, `ios/Pods`. | Confirm `*.g.dart` is *not* ignored once Drift codegen exists. |
+| P0-3 Strict analysis | **Done** — `analysis_options.yaml` has every named lint as `error` plus `strict-casts`/`strict-raw-types`/`strict-inference`. Verified: `flutter analyze` reports zero issues. | Nothing. |
+| P0-4 Dependencies | **Partial** — all named packages present; the two SQLite ones were replaced (see `DECISIONS.md`), and `freezed`/`json_serializable` were added during S-1. | `docs/LICENCES.md` with a row and licence per dependency. |
+| P0-8 Design tokens | **Partial** — `colors.dart`, `spacing.dart`, `motion.dart` complete and matching the spec tables; `theme.dart` added in S-1 exposing `ReveilleColors` as a `ThemeExtension`. | `typography.dart` (the whole type scale) and the token tests. |
+| P1-6 Alarm scheduler | **Partial** — `AlarmScheduler.kt` does `setAlarmClock`, immutable PendingIntents keyed by id, `cancel`, `scheduledIds`, `reconcile`, and returns `exact_alarm_denied` rather than throwing. Compiles. | Show-intent carries no alarm id (review item 6); Kotlin unit test for the next-fire glue. |
+| P1-7 Receivers | **Partial** — `AlarmReceiver` and `BootReceiver` written, all six intent filters declared, `AlarmStore` is the native-readable mirror the task asks us to choose and justify. | The repeat-loss bug (review item 1) — the mirror needs the weekday set. |
+| P1-8 Ring activity and audio | **Partial** — `RingActivity` with `showWhenLocked`/`turnScreenOn`/`singleInstance`, wake lock released on every exit path, back suppressed; `AlarmAudio` on `STREAM_ALARM` with a 20s ramp and vibration. | Renders the wrong Flutter route (review item 2); no Flutter UI yet; wake-lock-release test. |
+| P2-1 Joint angle math | **Done** — `joint_angle.dart` with `angleAt`, `distance`, `midpoint`, degenerate inputs returning null instead of NaN, and passing tests. | Nothing. |
+| P2-2 Exercise profiles | **Partial** — all five profiles with thresholds in one commented tuning block, `isConsistent` invariant, tests green. | Two constants escaped into `signal_fusion.dart` (review item 4). |
+| P2-3 Rep state machine | **Partial** — full machine, five gates, hint keys, hysteresis; 9 behavioural tests green after the S-2 fixture fix. | Task demands ≥25 table-driven cases; there are 9. Frame-counted calibration (review item 3). |
+| P2-15 Side lock | **Partial** — `side_lock.dart` accumulates per-chain confidence, commits once, exposes `margin`, resets only on recalibrate. | No tests at all yet. |
+| P2-16 Signal fusion | **Partial** — three signals, confidence-weighted fusion, `signals_disagree`, scale-invariant displacement. | No tests at all yet; the two stray constants. |
 
 ## Environment notes
 

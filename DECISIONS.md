@@ -11,6 +11,89 @@ Reversible: yes/no
 
 ---
 
+## 2026-08-01 — S-3 — Seed review: seven disagreements logged rather than silently changed
+
+S-3 asks me to read the seeded Kotlin and Dart and record where I disagree
+instead of quietly rewriting it. Nothing below has been changed yet; each item
+names the task that will address it. Two of them (1 and 2) are correctness bugs
+that would cost a user a missed alarm, and they are the ones worth a human
+looking at.
+
+**1. A repeating alarm is silently lost if the mission is never completed.
+   `AlarmReceiver` → fix in P1-7.**
+`AlarmReceiver.onReceive` calls `AlarmStore(context).remove(id)` as soon as the
+alarm fires, with the comment that repeats are re-registered by Dart once the
+mission completes. But `reconcile()` only re-registers what is still in the
+store, so if the user aborts, the battery dies, or the OEM kills the process
+before the mission finishes, the repeating alarm is gone permanently and
+silently. That is precisely the "misses once and the user has stopped setting a
+backup" failure the product spec calls the worst outcome.
+The mirror cannot currently fix itself, because `AlarmSpec` carries no repeat
+rule — only a single `triggerAtMs`. P1-7 needs to add the weekday set to the
+mirror so the next occurrence can be computed natively at fire time, before the
+mission is attempted rather than after.
+
+**2. `RingActivity` renders the default Flutter route, so the alarm would open
+   the alarm-list screen. `RingActivity` → fix in P1-8.**
+It extends `FlutterActivity` without overriding `getInitialRoute()`, so the
+engine boots at `/`. The full-screen intent would wake the user to the home
+screen rather than the ring screen. P1-8 overrides `getInitialRoute()` to return
+the ring route and passes the alarm id through it.
+Related: `FlutterActivity` spins up a *second* `FlutterEngine` per activity, so
+the ring path pays a full engine boot (working against the "< 2s cold start"
+target in the product spec) and shares no Riverpod state with `MainActivity`.
+P1-8 should use a cached engine or `FlutterEngineGroup`.
+
+**3. Calibration counts frames, not time. `RepStateMachine` → fix in P2-10.**
+`_framesForStableCalibration = 45` is commented "~1.5s at 30fps". On a
+Redmi-class device running the accurate pose model at 15 FPS — which is the
+floor the product spec actually budgets for — that becomes a 3-second hold. The
+gate should be computed from `PoseFrame.timestampMs`, which is already carried
+on every frame for exactly this kind of reason.
+
+**4. Tuning constants escaped the single tuning block. `signal_fusion.dart` →
+   fix in P2-16.**
+P2-2 is explicit that every threshold lives in one block in
+`exercise_profile.dart` so Phase 5 tuning is a single-file edit.
+`fullDisplacementTorsoFraction = 0.45` and the hardcoded `0.45` disagreement
+threshold in `read()` both sit in `signal_fusion.dart` instead. They are the two
+numbers most likely to need tuning during P5-3.
+
+**5. The wake lock has a gap between the receiver and the activity.
+   `AlarmReceiver` → verify in P5-1.**
+The receiver releases its lock in a `finally` block on the grounds that
+"RingActivity holds its own from here", but the full-screen intent is
+asynchronous and the activity may not have started when `onReceive` returns.
+`ACQUIRE_CAUSES_WAKEUP` plus the audio stack most likely covers the window, and
+I am not changing working alarm code on a hunch — but this is a device-only
+failure mode, so it belongs in the P5-1 reliability run rather than in a unit
+test.
+
+**6. The status-bar "show" intent carries no alarm id. `AlarmScheduler` → fix in
+   P1-6.**
+`schedule()` builds its `AlarmClockInfo` show-intent from a bare
+`Intent(context, RingActivity::class.java)` with no extras, so a user tapping
+the alarm in the system UI reaches `RingActivity` with `alarmId = -1`.
+
+**7. `DISABLE_KEYGUARD` is declared but never used.** `RingActivity` uses
+`setShowWhenLocked` / `requestDismissKeyguard`, which do not need it. An unused
+permission is a store-review liability on an app whose entire pitch is that it
+asks for nothing. Removing it is queued for P4-1, where the permission
+justifications get written.
+
+**Things I checked and found correct, so that they are not re-litigated later:**
+`cancel()`'s `PendingIntent` genuinely matches the scheduling one — extras are
+excluded from `PendingIntent` equality but action and component are not, and
+both agree. The hysteresis in `_count` is right: clamping depth to `[0,1]` means
+the down gate needs the angle at or below `downThreshold` and the up gate needs
+it at or above `upThreshold`, which is the full band. `AlarmAudio`'s ramp thread
+locks the `AlarmAudio` object rather than the thread, and every field it touches
+after `stop()` is null-safe. `setAlarmClock` over `setExactAndAllowWhileIdle`,
+and the audio-before-UI ordering in the receiver, are both correct and
+load-bearing; I would not change either.
+
+Reversible: n/a — nothing changed.
+
 ## 2026-08-01 — S-2 — The seeded rep-counter tests were failing because the *fixture* was wrong, not the state machine
 Options considered:
 - Take the five failures at face value and change `RepStateMachine` until they
