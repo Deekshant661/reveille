@@ -90,6 +90,7 @@ blocker. Every task was committed only after its verification passed.
   missing widget rather than a small viewport.
 - **`find.bySemanticsLabel` failing to disambiguate usually means a real
   accessibility bug**, not a test problem. It caught two in P1-11.
+| P2-3 | DONE | `lib/domain/rep/{rep_state_machine,exercise_profile}.dart`, `test/domain/rep_table_test.dart` | **26 table-driven cases** against the 25 required, plus phase-transition and remaining-count tests — 33 in the file. Covers every case the task names and boundary pairs either side of each gate (exactly-at vs one-under minRepMs, one degree either side of the depth gate, confidence exactly at vs just below the floor). **Found and fixed a real product bug: `not_deep_enough` was a defined hint key that nothing ever emitted**, so a user doing half-reps got no feedback at all — the counter just silently refused. Writing the tests then found a second bug in that fix: after a tracking dropout the machine said "go lower" to someone who may well have been deep enough, which is the opposite of the actual problem. |
 
 ## DEFERRED WORK — pick up when Phase 2 is done
 

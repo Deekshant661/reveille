@@ -67,6 +67,15 @@ class RepStateMachine {
   bool _formBrokenThisRep = false;
   String? _pendingFormHint;
 
+  /// Deepest point reached since the athlete last stood up.
+  ///
+  /// Tracked so a descent that turns back before the threshold can be told
+  /// apart from someone standing still. Without it a half-rep produced no
+  /// feedback at all: the user goes down, comes up, nothing counts, and the
+  /// screen says nothing about why. `not_deep_enough` was a defined hint key
+  /// that nothing ever emitted.
+  double _maxDepthSinceTop = 0;
+
   static const int _framesForStableCalibration = 45; // ~1.5s at 30fps
 
   RepPhase get phase => _phase;
@@ -83,6 +92,7 @@ class RepStateMachine {
     _descentStartMs = null;
     _stableFrames = 0;
     _formBrokenThisRep = false;
+    _maxDepthSinceTop = 0;
     _sideLock.reset();
     _fusion?.reset();
   }
@@ -113,6 +123,11 @@ class RepStateMachine {
         _phase = RepPhase.ready;
         _descentStartMs = null;
       }
+      // Forget how deep they had got. They may well have been deep enough —
+      // we simply stopped being able to see. Carrying the depth over would
+      // make the next frame at the top say "go lower", which is both wrong
+      // and the opposite of the actual problem.
+      _maxDepthSinceTop = 0;
       return _emit(
         hint: conf <= noPersonConfidenceCeiling
             ? Hint.noPerson
@@ -249,8 +264,19 @@ class RepStateMachine {
         _phase = RepPhase.down;
         _descentStartMs = frame.timestampMs;
         _formBrokenThisRep = _pendingFormHint != null;
+        _maxDepthSinceTop = depth;
         return _emit();
       }
+
+      // Back at the top after a descent that never reached depth. Say so —
+      // this is the single most common reason a rep does not count, and
+      // silence here is what makes a counter feel broken.
+      if (depth <= upGate && _maxDepthSinceTop >= partialDescentHintFloor) {
+        _maxDepthSinceTop = 0;
+        return _emit(hint: Hint.notDeepEnough);
+      }
+
+      if (depth > _maxDepthSinceTop) _maxDepthSinceTop = depth;
       return _emit(hint: _pendingFormHint);
     }
 
@@ -270,6 +296,8 @@ class RepStateMachine {
       _phase = RepPhase.up;
       _descentStartMs = null;
 
+      _maxDepthSinceTop = 0;
+
       if (elapsed < profile.minRepMs) {
         return _emit(hint: Hint.tooFast);
       }
@@ -281,6 +309,7 @@ class RepStateMachine {
 
       _reps++;
       _formBrokenThisRep = false;
+      _maxDepthSinceTop = 0;
       if (_reps >= repTarget) {
         _phase = RepPhase.complete;
         return _emit(repCounted: true);

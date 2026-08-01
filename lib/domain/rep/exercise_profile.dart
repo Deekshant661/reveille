@@ -102,6 +102,11 @@ const _jackUp = 140.0; // shoulder abduction, arms overhead
 /// frame" when they are not there is worse than saying nothing useful.
 const noPersonConfidenceCeiling = 0.05;
 
+/// How far into a rep the athlete must get before an aborted descent is worth
+/// commenting on. Below this they are simply standing still, and telling
+/// someone to "go lower" when they have not started moving is noise.
+const partialDescentHintFloor = 0.35;
+
 const pushupFullDisplacementTorsoFraction = 0.45;
 
 /// How far the elbow-flexion and shoulder-displacement depths may diverge
