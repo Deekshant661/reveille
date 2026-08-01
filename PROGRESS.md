@@ -90,6 +90,22 @@ seed correctness bugs from S-3 are fixed.
 4. `docs/05_NATIVE_CONTRACTS.md` is now **up to date** — `repeatDays` is
    documented, and P3-3's Swift bridge must carry it.
 
+## DEFERRED WORK — pick up when Phase 2 is done
+
+### Integration test over the real Drift database
+
+Widget tests use `FakeAlarmRepository` because Drift's cleanup timer deadlocks
+inside `testWidgets`' FakeAsync zone (see the note below). That is the right
+call for widget tests, but it does mean no test currently drives a screen
+against real SQL.
+
+Add an **integration test** — `integration_test/`, not a widget test, because
+there is no FakeAsync zone there and Drift's timers drain normally — that runs
+the real alarm list against the real database: create an alarm, verify it
+appears, toggle it, delete it.
+
+Not urgent. Worth doing once Phase 2 is complete.
+
 ## Environment notes
 
 - `./gradlew` needs `JAVA_HOME` exported; the JDK is the one bundled with
