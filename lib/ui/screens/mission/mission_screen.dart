@@ -1,0 +1,143 @@
+import 'package:flutter/material.dart';
+
+import '../../../l10n/strings.dart';
+import '../../../platform/mission_channel.dart';
+import '../../../platform/mission_preview_view.dart';
+import '../../theme/colors.dart';
+import '../../theme/motion.dart';
+import '../../theme/spacing.dart';
+import '../../theme/typography.dart';
+import '../../widgets/hairline.dart';
+import '../../widgets/hold_to_confirm.dart';
+import '../../widgets/scrim_overlay.dart';
+import '../../widgets/skeleton_overlay.dart';
+import '../../widgets/tally.dart';
+import '../../widgets/utility_label.dart';
+
+/// The mission: camera, count, tally, form hint, abort.
+///
+/// The count is the largest thing on screen because it has to be readable from
+/// three metres away, mid-squat, without glasses. It counts **down** remaining
+/// rather than up completed — `12 to go` is the number a tired person actually
+/// wants.
+///
+/// Everything floats over the preview behind a scrim, because the camera might
+/// be pointing at a bright window and the text has to stay legible against
+/// whatever is there.
+class MissionScreen extends StatelessWidget {
+  const MissionScreen({
+    required this.event,
+    required this.repTarget,
+    required this.onAbort,
+    super.key,
+    this.confidenceFloor = 0.5,
+    this.sessionSeed = 0,
+    this.abortHold = Motion.abortHold,
+  });
+
+  /// The latest event from the engine. Null before the first frame arrives.
+  final MissionEvent? event;
+
+  final int repTarget;
+  final VoidCallback onAbort;
+  final double confidenceFloor;
+  final int sessionSeed;
+  final Duration abortHold;
+
+  int get _completed => event?.reps ?? 0;
+  int get _remaining => (repTarget - _completed).clamp(0, repTarget);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ReveilleColors.of(context);
+    final hint = HintStrings.of(event?.hint);
+
+    return Scaffold(
+      backgroundColor: colors.ink,
+      body: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          const MissionPreviewView(),
+
+          if (event != null && event!.landmarks.isNotEmpty)
+            SkeletonOverlay(
+              landmarks: event!.landmarks,
+              confidenceFloor: confidenceFloor,
+              lockedSide: event!.lockedSide,
+            ),
+
+          const ScrimOverlay(),
+
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(Space.s5),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const Spacer(),
+                  _Counter(remaining: _remaining),
+                  const Spacer(),
+                  SizedBox(
+                    height: Space.s8,
+                    child: Tally(
+                      completed: _completed,
+                      target: repTarget,
+                      seed: sessionSeed,
+                    ),
+                  ),
+                  const Gap.s4(),
+                  // Reserved height: a hint appearing and vanishing must not
+                  // shift the tally and the abort control under the user's
+                  // finger mid-rep.
+                  SizedBox(
+                    height: Space.s6,
+                    child: hint == null
+                        ? null
+                        : Text(
+                            hint,
+                            textAlign: TextAlign.center,
+                            style: ReveilleType.body.copyWith(
+                              color: colors.sodium,
+                            ),
+                          ),
+                  ),
+                  const Gap.s2(),
+                  HoldToConfirm(
+                    label: MissionStrings.holdToAbort,
+                    duration: abortHold,
+                    onConfirmed: onAbort,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Counter extends StatelessWidget {
+  const _Counter({required this.remaining});
+
+  final int remaining;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ReveilleColors.of(context);
+
+    return Column(
+      children: <Widget>[
+        Text(
+          '$remaining',
+          textAlign: TextAlign.center,
+          // Announced as a count rather than read as a bare numeral, so a
+          // screen-reader user gets the same information as a sighted one.
+          semanticsLabel: MissionStrings.remainingSemantics(remaining),
+          style: ReveilleType.counterHero.copyWith(color: colors.sodium),
+        ),
+        const UtilityLabel(MissionStrings.toGo, textAlign: TextAlign.center),
+      ],
+    );
+  }
+}

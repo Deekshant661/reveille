@@ -160,6 +160,12 @@ abstract final class RingStrings {
 /// Mission screen — camera, counting, form feedback.
 abstract final class MissionStrings {
   static const String toGo = 'To go';
+
+  /// Spoken form of the counter. "12" alone is ambiguous read aloud; this
+  /// gives a screen-reader user the same information a sighted one gets from
+  /// the TO GO label beneath it.
+  static String remainingSemantics(int remaining) =>
+      remaining == 1 ? '1 rep to go' : '$remaining reps to go';
   static const String holdToAbort = 'Hold to abort';
 
   /// Screen-reader hint for any hold-to-confirm control. A screen reader
