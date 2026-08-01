@@ -1,8 +1,6 @@
 package dev.reveille.alarm
 
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
 
 /**
  * A minimal native-readable mirror of scheduled alarms.
@@ -34,45 +32,11 @@ class AlarmStore(context: Context) {
 
     fun clear() = prefs.edit().remove(KEY).apply()
 
-    private fun load(): List<AlarmSpec> {
-        val raw = prefs.getString(KEY, null) ?: return emptyList()
-        return try {
-            val arr = JSONArray(raw)
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
-                AlarmSpec(
-                    id = o.getInt("id"),
-                    triggerAtMs = o.getLong("triggerAtMs"),
-                    label = o.optString("label", ""),
-                    soundAsset = o.optString("soundAsset", ""),
-                    volumePercent = o.optInt("volumePercent", 100),
-                    vibrate = o.optBoolean("vibrate", true),
-                    exercise = o.optString("exercise", "squat"),
-                    repTarget = o.optInt("repTarget", 10),
-                )
-            }
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }
+    private fun load(): List<AlarmSpec> =
+        AlarmSpecCodec.decode(prefs.getString(KEY, null))
 
     private fun save(specs: List<AlarmSpec>) {
-        val arr = JSONArray()
-        for (s in specs) {
-            arr.put(
-                JSONObject().apply {
-                    put("id", s.id)
-                    put("triggerAtMs", s.triggerAtMs)
-                    put("label", s.label)
-                    put("soundAsset", s.soundAsset)
-                    put("volumePercent", s.volumePercent)
-                    put("vibrate", s.vibrate)
-                    put("exercise", s.exercise)
-                    put("repTarget", s.repTarget)
-                },
-            )
-        }
-        prefs.edit().putString(KEY, arr.toString()).apply()
+        prefs.edit().putString(KEY, AlarmSpecCodec.encode(specs)).apply()
     }
 
     private companion object {

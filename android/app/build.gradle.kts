@@ -37,6 +37,7 @@ android {
     // release" is enforced by the build rather than by remembering.
     sourceSets {
         getByName("debug") { kotlin.srcDir("src/debug/kotlin") }
+        getByName("test") { kotlin.srcDir("src/test/kotlin") }
     }
 
     buildTypes {
@@ -54,7 +55,17 @@ kotlin {
     }
 }
 
+// Unit tests run on the JVM, not on a device. Robolectric is deliberately not
+// used: the parts of the alarm chain worth testing here are pure logic, and
+// anything needing a real AlarmManager is a device concern that belongs to the
+// P5-1 reliability run rather than to a simulated Android.
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+    // Android ships org.json as stubs that throw in unit tests. The real
+    // implementation on the test classpath is what makes the codec testable
+    // on the JVM instead of needing Robolectric.
+    testImplementation("org.json:json:20250517")
+
     // NotificationCompat / NotificationManagerCompat, used by the alarm chain.
     implementation("androidx.core:core-ktx:1.17.0")
 

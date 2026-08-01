@@ -30,4 +30,18 @@ bash tool/check_privacy.sh
 echo "==> Tests"
 flutter test
 
+# The Kotlin suite (P1-6, and the rep-engine parity port in P2-7) only runs if
+# a JDK is reachable. Gradle does not inherit one from flutter's config, so
+# JAVA_HOME is resolved here; if there is none, say so loudly rather than
+# skipping in silence and reporting "all checks passed".
+echo "==> Kotlin unit tests"
+if [ -z "${JAVA_HOME:-}" ] && [ -d "/Applications/Android Studio.app/Contents/jbr/Contents/Home" ]; then
+  export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+fi
+if [ -z "${JAVA_HOME:-}" ]; then
+  echo "FAIL: no JAVA_HOME; cannot run the Kotlin tests."
+  exit 1
+fi
+(cd android && ./gradlew --quiet :app:testDebugUnitTest)
+
 echo "All checks passed."

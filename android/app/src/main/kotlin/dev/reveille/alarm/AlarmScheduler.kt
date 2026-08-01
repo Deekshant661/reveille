@@ -58,10 +58,14 @@ class AlarmScheduler(private val context: Context) {
         }
 
         return try {
+            // Carries the same extras as the fire intent. The seed built this
+            // from a bare Intent, so a user tapping the alarm in the system
+            // status bar reached RingActivity with id = -1 and no exercise or
+            // rep target — see review item 6 in DECISIONS.md.
             val showIntent = PendingIntent.getActivity(
                 context,
                 spec.id,
-                Intent(context, RingActivity::class.java),
+                ringIntent(spec),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             val info = AlarmManager.AlarmClockInfo(spec.triggerAtMs, showIntent)
@@ -106,6 +110,21 @@ class AlarmScheduler(private val context: Context) {
         Log.i(TAG, "Reconciled $restored alarms")
         return restored
     }
+
+    /**
+     * The intent that opens the ring screen for [spec].
+     *
+     * Shared by the status-bar show-intent and by AlarmReceiver's full-screen
+     * intent, so the two cannot drift apart in what they carry.
+     */
+    fun ringIntent(spec: AlarmSpec): Intent =
+        Intent(context, RingActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            putExtra(EXTRA_ID, spec.id)
+            putExtra(EXTRA_LABEL, spec.label)
+            putExtra(EXTRA_EXERCISE, spec.exercise)
+            putExtra(EXTRA_REP_TARGET, spec.repTarget)
+        }
 
     private fun firePendingIntent(spec: AlarmSpec): PendingIntent {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
@@ -153,4 +172,16 @@ data class AlarmSpec(
     val vibrate: Boolean,
     val exercise: String,
     val repTarget: Int,
-)
+    /**
+     * ISO weekday numbers this alarm repeats on (Mon = 1 ... Sun = 7), matching
+     * the Dart side's `Repeat.isoDays`. Empty means a one-off alarm.
+     *
+     * Added by P1-7. Without it the native mirror could not tell a repeating
+     * alarm from a one-off, so a repeat that fired but whose mission was never
+     * completed was dropped permanently — see review item 1 in DECISIONS.md.
+     */
+    val repeatDays: List<Int> = emptyList(),
+) {
+    val isOneOff: Boolean get() = repeatDays.isEmpty()
+    val isRepeating: Boolean get() = repeatDays.isNotEmpty()
+}
