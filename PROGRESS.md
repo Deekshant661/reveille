@@ -56,29 +56,38 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 This is **not** the Phase 5 handover. The build did not reach Phase 5.
 
-**Complete and verified:** Phase S (S-1 – S-3) and Phase 0 (P0-1 – P0-13),
-plus P1-1, P1-2 and P1-3. Every one of those has its verification command
-passing. `bash tool/verify.sh` is green: 218 tests, zero analyzer issues at
-`--fatal-warnings --fatal-infos`, format clean, token lint, copy lint and
-privacy checks all passing. Debug and release APKs both build.
+**Complete and verified:** Phase S (S-1 – S-3), Phase 0 (P0-1 – P0-13, plus the
+P0-8b golden), and **P1-1 through P1-9**. Every one has its verification command
+passing. `bash tool/verify.sh` is green end to end: 285 Dart tests, 33 Kotlin
+tests, zero analyzer issues at `--fatal-warnings --fatal-infos`, format clean,
+token lint, copy lint and privacy checks all passing. Debug and release APKs
+both build.
 
-**Not started:** P1-4 (repositories and Riverpod providers) through P1-17, all
-of Phase 2 (the mission engine, including the Kotlin port and the pushup work),
-all of Phase 3 (iOS), and all of Phase 4 (launch prep). That is roughly 45 of
-the ~60 tasks.
+**Not started:** P1-10 through P1-17 (the screens, permission wizard,
+accessibility pass and alarm test plan), all of Phase 2 (the mission engine,
+the Kotlin rep-engine port, and the pushup work), all of Phase 3 (iOS), and all
+of Phase 4 (launch prep).
 
-**Why it stopped:** the agent session ran out of working context, not because
-of a technical blocker. Nothing is half-finished — every task above was
-committed only after its verification passed, so the tree is in a clean,
-resumable state. Resume at **P1-4**.
+**Why it stopped:** the agent session ran out of working context, not a
+technical blocker. Every task above was committed only after its verification
+passed, so the tree is clean and resumable. **Resume at P1-10.**
 
-**Two things a resuming engineer should read before writing code:**
-1. `DECISIONS.md` — fifteen decisions, of which the ML Kit network-permission
-   one (P0-13) and the seed review (S-3) matter most.
-2. The two correctness bugs in the seeded Kotlin, logged in S-3 and still
-   unfixed by design: repeating alarms are lost if a mission is not completed
-   (fix in P1-7), and `RingActivity` opens the wrong Flutter route (fix in
-   P1-8). Both would cost a user a missed alarm.
+**Partial, and needing finishing before Phase 2:**
+- **P1-8** — the native side is done (ring route fixed, wake lock tested), but
+  the Flutter ring *screen* is not built. It needs the router, which P1-10
+  introduces. Do it alongside P1-10.
+
+**Both seed correctness bugs from S-3 are now fixed**, in P1-6/P1-7 and P1-8
+respectively — the repeat-loss bug and the wrong-route bug. Neither is
+outstanding any more.
+
+**Read before writing code:**
+1. `DECISIONS.md` — 14 entries. The ML Kit network-permission find (P0-13) and
+   the channel-contract extension (P1-7) are the two that change what you can
+   assume.
+2. **`docs/05_NATIVE_CONTRACTS.md` is now out of date.** P1-7 added a ninth
+   `schedule` argument, `repeatDays`. The doc says it wins when in doubt, so it
+   should be reconciled, and the Swift bridge in P3-3 must carry the field.
 
 ## Environment notes
 
