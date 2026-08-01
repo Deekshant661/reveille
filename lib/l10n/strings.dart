@@ -427,6 +427,7 @@ abstract final class SettingsStrings {
 
   static const String aboutSection = 'About';
   static const String version = 'Version';
+  static String versionLine(String v) => 'Version $v';
   static const String licences = 'Open source licences';
 }
 
@@ -443,6 +444,10 @@ abstract final class StatsStrings {
   static String percent(int n) => '$n%';
   static const String aborted = 'Aborted';
   static const String completed = 'Completed';
+
+  /// A session row's secondary line: `12 reps · 1:14`.
+  static String sessionSummary(String reps, String duration) =>
+      '$reps · $duration';
 }
 
 /// Failure messages surfaced from the platform channels.

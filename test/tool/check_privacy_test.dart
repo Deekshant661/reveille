@@ -128,15 +128,20 @@ void main() {
     }
   });
 
-  test('the tree is left exactly as it was found', () async {
-    // Guards the guard: these tests mutate real files, so a bug in the restore
-    // logic would silently corrupt the repository.
+  test('every file these tests mutate is left exactly as found', () async {
+    // Guards the guard: these tests write to tracked files, so a bug in the
+    // restore path would silently corrupt the repository.
+    //
+    // Scoped to the specific paths touched, deliberately. Asserting that all
+    // of lib/ is clean would conflate "this test cleaned up" with "the
+    // developer has no work in progress", and fail for the wrong reason on
+    // every branch with an uncommitted change on it.
     final result = await Process.run('git', <String>[
       'status',
       '--porcelain',
+      '--',
       'android/app/src/main/AndroidManifest.xml',
       'pubspec.lock',
-      'lib/',
     ]);
 
     expect(
@@ -144,5 +149,9 @@ void main() {
       isEmpty,
       reason: 'the privacy tests must restore everything they touch',
     );
+
+    // The probe file is created and deleted rather than edited, so its
+    // absence is the thing to check.
+    expect(File('lib/core/_privacy_probe.dart').existsSync(), isFalse);
   });
 }
