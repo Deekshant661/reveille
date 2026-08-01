@@ -31,12 +31,15 @@ for the reason the seed's own comments give: it is slow, battery-expensive and
 unreliable at boot on constrained devices.
 
 **This extends the documented channel contract.** `docs/05_NATIVE_CONTRACTS.md`
-lists eight arguments to `schedule`; there is now a ninth, `repeatDays`, an
+listed eight arguments to `schedule`; there is now a ninth, `repeatDays`, an
 array of ISO weekday numbers matching the Dart `Repeat.isoDays`. Without it the
 native mirror cannot tell a repeating alarm from a one-off and the fix is
-impossible. Flagged here because the contract doc says "when in doubt, this file
-wins" — it should be updated to match, and the Swift side in P3-3 must carry the
-same field.
+impossible.
+
+**Resolved:** the contract doc was updated to document the field, the
+fire-then-roll-forward ordering, the ISO-vs-`Calendar` numbering trap, and the
+requirement that the Swift bridge in P3-3 carry it too. The doc and the code no
+longer disagree.
 
 `NextOccurrence.kt` is deliberately simpler than the Dart reference: it advances
 by calendar day and lets `Calendar` resolve DST, rather than reproducing the

@@ -27,12 +27,44 @@ args: {
   vibrate: bool,
   exercise: String,           // squat | jumpingJack | pushup | kneePushup | inclinePushup
   repTarget: int,
+  repeatDays: List<int>,      // ISO weekdays, Mon=1..Sun=7. Empty = one-off.
 }
 returns: { scheduled: bool, reason: String? }
 ```
 
 `reason` is non-null on failure with one of: `exact_alarm_denied`,
 `fsi_denied`, `unknown`. Dart surfaces this to the permission wizard.
+
+#### `repeatDays` — added in P1-7, and load-bearing
+
+The native side keeps a lightweight mirror of scheduled alarms so a
+`BOOT_COMPLETED` receiver can re-register without starting a Flutter engine.
+`repeatDays` is what lets that mirror tell a repeating alarm from a one-off.
+
+Without it, the only correct moment to re-register a repeat is after the mission
+completes — which means an abort, a flat battery, or an OEM process kill between
+the alarm ringing and the last rep loses the alarm **permanently and silently**.
+Nothing surfaces a schedule that has simply stopped existing; the user finds out
+by oversleeping. With the field present, `AlarmReceiver` rolls the alarm forward
+at *fire* time, before the mission is attempted.
+
+Ordering matters as much as the field does:
+
+```
+alarm fires → roll forward to the next occurrence → then run the mission
+```
+
+not the reverse.
+
+Numbering is ISO (Monday = 1 … Sunday = 7) so it matches Dart's
+`Repeat.isoDays` and `DateTime.weekday` with no translation. `Calendar` on
+Android is Sunday = 1 and must be converted — see `NextOccurrence.isoWeekday`.
+An off-by-one here fires the alarm on the wrong day.
+
+**iOS (P3-3) must carry this field too.** AlarmKit has no cancel-all and
+requires an accurate local record of every scheduled id; the same roll-forward
+reasoning applies, so the Swift bridge accepts `repeatDays` and stores it
+alongside the id.
 
 ### `cancel`
 
