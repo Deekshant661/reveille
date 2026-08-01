@@ -107,6 +107,11 @@ const noPersonConfidenceCeiling = 0.05;
 /// someone to "go lower" when they have not started moving is noise.
 const partialDescentHintFloor = 0.35;
 
+/// Ankles must be at least this multiple of shoulder width apart before a
+/// jumping jack counts as open. Normalised so it does not depend on how far
+/// from the camera the athlete stands.
+const jackAnkleSpreadRatio = 1.3;
+
 const pushupFullDisplacementTorsoFraction = 0.45;
 
 /// How far the elbow-flexion and shoulder-displacement depths may diverge

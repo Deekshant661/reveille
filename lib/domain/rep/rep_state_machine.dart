@@ -19,6 +19,38 @@ abstract final class Hint {
   static const lowLight = 'low_light';
   static const noPerson = 'no_person';
   static const getIntoPosition = 'get_into_position';
+
+  // Jumping jack form. Present in the native contract's key list but absent
+  // from this class until P2-4 — nothing could emit them.
+  static const armsNotUp = 'arms_not_up';
+  static const feetNotApart = 'feet_not_apart';
+
+  // Pushup placement, emitted by the calibration flow in P2-18.
+  static const phoneTooLow = 'phone_too_low';
+  static const phoneWrongAngle = 'phone_wrong_angle';
+  static const feetNotInFrame = 'feet_not_in_frame';
+
+  /// Every key this app can emit. Asserted against the native contract's list
+  /// in `test/l10n/strings_test.dart`, so a key with no copy — or copy for a
+  /// key nothing emits — fails the build rather than going silent on a device.
+  static const all = <String>[
+    outOfFrame,
+    tooFast,
+    tooSlow,
+    notDeepEnough,
+    backNotStraight,
+    hipsSagging,
+    hipsPiking,
+    signalsDisagree,
+    lowLight,
+    noPerson,
+    getIntoPosition,
+    armsNotUp,
+    feetNotApart,
+    phoneTooLow,
+    phoneWrongAngle,
+    feetNotInFrame,
+  ];
 }
 
 class RepEvent {

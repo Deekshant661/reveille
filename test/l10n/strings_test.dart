@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reveille/domain/rep/rep_state_machine.dart';
 import 'package:reveille/l10n/strings.dart';
 
 void main() {
@@ -27,6 +28,20 @@ void main() {
           reason: '"$key" is not in the native contract',
         );
       }
+    });
+
+    test('every key the engine can emit has copy', () {
+      // Closes the loop the other way: HintStrings.contractKeys is
+      // transcribed from the doc, Hint.all is what the code can actually
+      // produce. If they diverge, a real hint goes silent on a device.
+      for (final key in Hint.all) {
+        expect(
+          HintStrings.byKey[key],
+          isNotNull,
+          reason: 'the engine can emit "$key" but there is no copy for it',
+        );
+      }
+      expect(Hint.all.toSet(), HintStrings.contractKeys.toSet());
     });
 
     test('all sixteen contract keys are covered', () {
