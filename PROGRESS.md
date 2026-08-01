@@ -22,6 +22,7 @@ Claude Code appends one row per completed task. Do not edit by hand.
 | P0-13 | PARTIAL / runtime BLOCKED-TECHNICAL | `android/.../mission/PoseProbe.kt`, `android/app/build.gradle.kts` | **Compiles** against CameraX 1.5.1 and the ML Kit **accurate** detector in `STREAM_MODE`, 480×640, `KEEP_ONLY_LATEST`, dedicated single-thread executor, `ImageProxy` closed on every path including failure. **FPS not measured** — needs a camera, so it belongs to Phase 5. Adding these dependencies produced the most consequential find so far: see `DECISIONS.md`. |
 | P1-1 | DONE | `lib/domain/models/{alarm,mission}.dart` + generated, `build.yaml`, `pubspec.yaml`, `test/domain/models_test.dart` | `Alarm`, `Repeat`, `MissionConfig`, `MissionSession`, `WireLandmark`, `MissionOutcome`, all Freezed with JSON. 29 tests. `Repeat` models one-off as an empty day set so there is no way for two fields to disagree; weekdays use ISO numbering to match `DateTime.weekday`. `Alarm` stores wall-clock hour/minute, not an instant, so a repeating alarm cannot drift across a DST change. `build.yaml` sets `explicit_to_json` (nested models were not serialising) and asserts enums go over the wire by **name** — an index would silently remap every stored alarm if a value were ever inserted into the middle of `ExerciseType`. |
 | P1-2 | DONE | `lib/domain/scheduling/next_occurrence.dart`, `test/domain/next_occurrence_test.dart` | Pure `(Alarm, now, Location) -> instant?`. **33 tests** against the 20 required, using real DST transitions in real zones rather than synthetic offsets. Spring-forward alarms inside the skipped hour normalise forward and still fire (skipping the day is the worst outcome the product can produce); fall-back ambiguous times fire on the **first** occurrence and provably not twice. Uses calendar-field arithmetic, not `add(Duration(days:1))`, which would land on 05:30 or 07:30 across a transition. |
+| P1-3 | DONE (encryption unverified on-device) | `lib/data/db/{database,alarm_dao,session_dao}.dart` + generated, `pubspec.yaml`, `test/data/database_test.dart` | Drift schema for `alarms`, `mission_sessions`, `settings`; migration strategy defined from v1. Key is 256 bits from `Random.secure()`, held in `flutter_secure_storage`, never beside the database. `PRAGMA key` is the first statement on the connection and is followed by a read of `sqlite_master` to prove it took — otherwise a wrong key surfaces later as an inscrutable "file is not a database". Enums and repeat days stored by name/ISO number, never by index. Unknown values on read fall back and log rather than throwing: waking to the wrong exercise beats an app that will not open. 27 tests on an in-memory DB. **The plaintext-unreadability test needs a real file and a device — see BLOCKED.** |
 
 ## Seed coverage against the build plan
 
@@ -103,6 +104,16 @@ physical Xiaomi or Samsung.
 adb shell am broadcast -a dev.reveille.PROBE_ALARM   # then lock the screen
 adb logcat -s AlarmProbe AlarmScheduler AlarmReceiver RingActivity PoseProbe
 ```
+
+### P1-3 encryption-at-rest — not verified here
+
+The task asks for a second test confirming the raw database file is not readable
+as plaintext SQLite. That needs the SQLCipher build actually loaded, which only
+happens on a device or emulator — `flutter test` runs on the host VM against
+stock SQLite, so an in-process test would prove nothing about the shipped
+configuration. The `hooks.user_defines: sqlite3: source: sqlcipher` selection is
+in `pubspec.yaml` and the open path is written; **confirming the file header is
+not `SQLite format 3` is a Phase 5 item.** Carried alongside P5-1.
 
 ### Release APK size — 97 MB against a 40 MB target
 
