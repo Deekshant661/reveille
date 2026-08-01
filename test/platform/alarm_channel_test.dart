@@ -58,7 +58,24 @@ void main() {
       expect(args['vibrate'], false);
       expect(args['exercise'], 'kneePushup');
       expect(args['repTarget'], 8);
+      expect(args['repeatDays'], <int>[]);
     });
+
+    test(
+      'the repeat rule crosses so the mirror can roll the alarm forward',
+      () async {
+        // Without this the native side cannot distinguish a repeating alarm from
+        // a one-off, and an aborted mission loses the alarm for good.
+        mockNative((_) => <String, Object?>{'scheduled': true});
+
+        await const AlarmChannel(
+          channel,
+        ).schedule(alarm.copyWith(repeat: Repeat.weekdays), triggerAt);
+
+        final args = (calls.single.arguments as Map).cast<String, Object?>();
+        expect(args['repeatDays'], <int>[1, 2, 3, 4, 5]);
+      },
+    );
 
     test('sends the trigger time as UTC epoch millis', () async {
       // The contract says "absolute epoch millis, UTC". A local DateTime must

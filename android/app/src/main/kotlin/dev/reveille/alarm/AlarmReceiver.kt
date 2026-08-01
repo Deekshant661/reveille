@@ -53,16 +53,64 @@ class AlarmReceiver : BroadcastReceiver() {
             ensureChannel(context)
             postFullScreenNotification(context, intent, id)
 
-            // The one-shot has fired; drop it from the mirror so reconciliation
-            // does not resurrect a stale alarm. Repeats are re-registered by
-            // Dart once the mission completes.
-            AlarmStore(context).remove(id)
+            rollForward(context, id)
         } catch (e: Exception) {
             Log.e(TAG, "Failure handling alarm id=$id", e)
         } finally {
             // RingActivity holds its own wake lock from here. Releasing ours in
             // a finally block guarantees we never leak it on an exception path.
             if (wakeLock.isHeld) wakeLock.release()
+        }
+    }
+
+    /**
+     * Advances a repeating alarm to its next occurrence, or retires a one-off.
+     *
+     * **Called at fire time, before the mission is attempted.** That ordering is
+     * the whole point. The seeded version dropped the alarm from the mirror here
+     * and left re-registration to Dart once the mission completed, which meant
+     * an abort, a flat battery, or an OEM process kill lost a repeating alarm
+     * permanently — and silently, since nothing surfaces a schedule that simply
+     * is not there any more. See review item 1 in DECISIONS.md.
+     *
+     * The product spec is blunt about why this matters: an alarm that misses
+     * once is worse than no alarm, because by then the user has stopped setting
+     * a backup.
+     */
+    private fun rollForward(context: Context, id: Int) {
+        val store = AlarmStore(context)
+        val spec = store.all().firstOrNull { it.id == id }
+
+        if (spec == null) {
+            Log.w(TAG, "Fired id=$id has no mirror entry; nothing to roll forward")
+            return
+        }
+
+        if (spec.isOneOff) {
+            store.remove(id)
+            Log.i(TAG, "One-off id=$id retired")
+            return
+        }
+
+        val next = NextOccurrence.compute(
+            lastTriggerMs = spec.triggerAtMs,
+            repeatDays = spec.repeatDays,
+            afterMs = System.currentTimeMillis(),
+        )
+
+        if (next == null) {
+            Log.w(TAG, "Repeating id=$id produced no next occurrence; keeping as-is")
+            return
+        }
+
+        // Re-registers with AlarmManager and updates the mirror in one step.
+        val reason = AlarmScheduler(context).schedule(spec.copy(triggerAtMs = next))
+        if (reason == null) {
+            Log.i(TAG, "Repeating id=$id rolled forward to $next")
+        } else {
+            // Leave the mirror entry alone so foreground reconciliation gets
+            // another attempt. Dropping it here would lose the alarm for good.
+            Log.e(TAG, "Could not roll id=$id forward: $reason")
         }
     }
 

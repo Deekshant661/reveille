@@ -58,17 +58,24 @@ class AlarmChannel {
     DateTime triggerAt,
   ) async {
     try {
-      final reply = await _channel
-          .invokeMapMethod<String, Object?>('schedule', <String, Object?>{
-            'id': alarm.id,
-            'triggerAtMs': triggerAt.toUtc().millisecondsSinceEpoch,
-            'label': alarm.label,
-            'soundAsset': alarm.soundAsset,
-            'volumePercent': alarm.volumePercent,
-            'vibrate': alarm.vibrate,
-            'exercise': alarm.mission.exercise.wireName,
-            'repTarget': alarm.mission.repTarget,
-          });
+      final reply = await _channel.invokeMapMethod<String, Object?>(
+        'schedule',
+        <String, Object?>{
+          'id': alarm.id,
+          'triggerAtMs': triggerAt.toUtc().millisecondsSinceEpoch,
+          'label': alarm.label,
+          'soundAsset': alarm.soundAsset,
+          'volumePercent': alarm.volumePercent,
+          'vibrate': alarm.vibrate,
+          'exercise': alarm.mission.exercise.wireName,
+          'repTarget': alarm.mission.repTarget,
+          // Extension to the documented contract — see DECISIONS.md (P1-7).
+          // The native mirror needs the repeat rule so AlarmReceiver can roll
+          // a repeating alarm forward at fire time; without it a mission the
+          // user aborts loses the alarm permanently.
+          'repeatDays': alarm.repeat.isoDays,
+        },
+      );
 
       if (reply?['scheduled'] == true) {
         return const Ok<void, AlarmFailure>(null);

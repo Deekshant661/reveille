@@ -11,6 +11,46 @@ Reversible: yes/no
 
 ---
 
+## 2026-08-02 — P1-7 — Repeating alarms roll forward at FIRE time, and `schedule` gains a `repeatDays` argument
+Options considered:
+- Keep the seeded design: drop the alarm from the native mirror when it fires
+  and let Dart re-register the next occurrence once the mission completes.
+- Wake the Flutter engine from `AlarmReceiver` to ask Dart for the next time.
+- Teach the native mirror the repeat rule and roll forward at fire time.
+
+Chose: the third. The seeded design loses a repeating alarm permanently and
+silently whenever the mission does not complete — the user aborts, the battery
+dies, or an OEM process killer takes the app between the alarm ringing and the
+reps finishing. Nothing surfaces a schedule that has simply stopped existing, so
+the user finds out by oversleeping. The product spec is blunt about this being
+the worst outcome available: an alarm that misses once is worse than no alarm,
+because by then the user has stopped setting a backup.
+
+Waking the Flutter engine inside a `BOOT_COMPLETED`-class receiver was rejected
+for the reason the seed's own comments give: it is slow, battery-expensive and
+unreliable at boot on constrained devices.
+
+**This extends the documented channel contract.** `docs/05_NATIVE_CONTRACTS.md`
+lists eight arguments to `schedule`; there is now a ninth, `repeatDays`, an
+array of ISO weekday numbers matching the Dart `Repeat.isoDays`. Without it the
+native mirror cannot tell a repeating alarm from a one-off and the fix is
+impossible. Flagged here because the contract doc says "when in doubt, this file
+wins" — it should be updated to match, and the Swift side in P3-3 must carry the
+same field.
+
+`NextOccurrence.kt` is deliberately simpler than the Dart reference: it advances
+by calendar day and lets `Calendar` resolve DST, rather than reproducing the
+spring-forward and fall-back handling. Reconciliation on the next app foreground
+corrects any discrepancy from the tested Dart implementation, so the worst case
+is being an hour out once a year and self-healing. Losing the alarm is not
+recoverable; being an hour out is. 11 JVM tests cover it, including both London
+DST transitions and a three-week outage.
+
+If re-registration fails, the mirror entry is left in place rather than removed,
+so foreground reconciliation gets another attempt.
+
+Reversible: yes, but reverting reintroduces the alarm-loss bug.
+
 ## 2026-08-01 — P0-13 — ML Kit injected the network permissions into the RELEASE build; stripped with `tools:node="remove"`
 Options considered:
 - Drop ML Kit and find another pose library.
