@@ -88,6 +88,17 @@ abstract final class AlarmEditStrings {
 
   static const String moreReps = 'More reps';
   static const String fewerReps = 'Fewer reps';
+
+  // Distinct per control: a screen reader announcing "Time up" twice on the
+  // same screen gives the user no way to tell the two steppers apart.
+  /// Fallback stepper labels, when a control does not supply its own.
+  static String stepUp(String what) => 'Increase $what';
+  static String stepDown(String what) => 'Decrease $what';
+
+  static const String hourUp = 'Later hour';
+  static const String hourDown = 'Earlier hour';
+  static const String minuteUp = 'Later minute';
+  static const String minuteDown = 'Earlier minute';
 }
 
 /// Weekday names for the repeat selector.
