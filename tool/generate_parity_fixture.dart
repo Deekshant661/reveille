@@ -480,6 +480,58 @@ void main() {
       expectedHints: <String>['not_deep_enough', 'too_fast'],
     ),
 
+    // ---------------------------------------------- threshold discrimination
+    //
+    // These exist because a deliberate corruption test showed the fixture
+    // could not tell a downThreshold of 100 from one of 110: every case sat
+    // far enough from the gate that moving it changed nothing. A fixture that
+    // cannot detect a drifted threshold cannot protect a port from one.
+    ParityCase(
+      name: 'squat: one degree past the down threshold counts',
+      exercise: 'squat',
+      why:
+          'pins downThreshold from below. Not the exact boundary value: '
+          'coordinates are rounded to six decimals in this file, so an angle '
+          'of exactly 100 reconstructs as 100.0000003 and lands on the wrong '
+          'side of a >= test. One degree clear is tight enough to matter and '
+          'robust to the rounding.',
+      frames: <Frame>[
+        calibration(squatPose(standing)),
+        Frame(2000, squatPose(99)),
+        Frame(3200, squatPose(standing)),
+      ],
+      expectedReps: 1,
+      expectedHints: <String>[],
+    ),
+    ParityCase(
+      name: 'squat: one degree short of the down threshold does not',
+      exercise: 'squat',
+      why: 'pins downThreshold from above; the pair brackets it exactly',
+      frames: <Frame>[
+        calibration(squatPose(standing)),
+        Frame(2000, squatPose(101)),
+        Frame(3200, squatPose(standing)),
+      ],
+      expectedReps: 0,
+      expectedHints: <String>['not_deep_enough'],
+    ),
+    ParityCase(
+      name: 'squat: one degree short of the up threshold does not complete',
+      exercise: 'squat',
+      why:
+          'pins upThreshold. The timings are chosen so a port that treats '
+          '159 as "up" reports too_fast and zero reps instead of one clean '
+          'rep — a difference in both count and hint, not just in when.',
+      frames: <Frame>[
+        calibration(squatPose(standing)),
+        Frame(2000, squatPose(deep)),
+        Frame(2500, squatPose(159)),
+        Frame(2800, squatPose(standing)),
+      ],
+      expectedReps: 1,
+      expectedHints: <String>[],
+    ),
+
     // ------------------------------------------------------- jumping jacks
     //
     // Note for the ports: a jumping jack's REST position (arms at sides) is
