@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/strings.dart';
 import '../theme/colors.dart';
 import '../theme/motion.dart';
 import '../theme/spacing.dart';
@@ -59,10 +60,11 @@ class _AlarmCardState extends State<AlarmCard> {
     final radius = BorderRadius.circular(Radii.lg);
 
     final timeColor = widget.enabled ? colors.chalk : colors.chalkMute;
-    final subtitle = <String>[
-      widget.repeatSummary,
-      widget.missionSummary,
-    ].join(' · ');
+    final subtitle = AlarmListStrings.alarmRowSubtitle(
+      repeatSummary: widget.repeatSummary,
+      missionSummary: widget.missionSummary,
+      label: widget.label,
+    );
 
     return Semantics(
       container: true,
@@ -114,9 +116,7 @@ class _AlarmCardState extends State<AlarmCard> {
                         ),
                         const SizedBox(height: Space.s1),
                         Text(
-                          widget.label?.isNotEmpty ?? false
-                              ? '${widget.label} · ${widget.missionSummary}'
-                              : subtitle,
+                          subtitle,
                           overflow: TextOverflow.ellipsis,
                           style: ReveilleType.bodySm.copyWith(
                             color: colors.chalkMute,

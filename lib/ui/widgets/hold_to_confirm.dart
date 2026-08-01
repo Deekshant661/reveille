@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/strings.dart';
 import '../theme/colors.dart';
 import '../theme/motion.dart';
 import '../theme/spacing.dart';
@@ -104,7 +105,7 @@ class _HoldToConfirmState extends State<HoldToConfirm>
       button: true,
       // Screen readers cannot express "hold", so say what is required.
       label: widget.semanticLabel ?? widget.label,
-      hint: 'Press and hold for ${widget.duration.inSeconds} seconds',
+      hint: MissionStrings.holdHint(widget.duration.inSeconds),
       onLongPress: widget.onConfirmed,
       child: FocusRing(
         focused: _focused,

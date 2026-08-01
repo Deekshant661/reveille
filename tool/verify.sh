@@ -21,6 +21,9 @@ fi
 echo "==> Design tokens (P0-9 — no hardcoded colours, styles or sizes in lib/ui/)"
 dart run tool/check_tokens.dart
 
+echo "==> Copy (P0-11 — user-facing strings live in lib/l10n/strings.dart)"
+dart run tool/check_strings.dart
+
 echo "==> Privacy"
 bash tool/check_privacy.sh
 
