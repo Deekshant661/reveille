@@ -11,6 +11,36 @@ Reversible: yes/no
 
 ---
 
+## 2026-08-01 — P0-1 — `flutter run` verification replaced by widget tests
+Options considered:
+- Stand up an Android emulator to satisfy the task's literal `flutter run -d
+  <any>` verification.
+- Run against the macOS or Chrome device that `flutter doctor` does list.
+- Assert the same property with widget tests instead.
+
+Chose: widget tests. The project is `--platforms=android,ios`, so the macOS and
+Chrome devices are not valid targets, and Xcode is not installed. Booting an
+emulator to have a human look at a dark rectangle also contradicts the standing
+instruction not to stop for device work before Phase 5.
+
+`test/ui/app_scaffold_test.dart` asserts what the manual check was for and more:
+the background paints in the `ink` token, the theme is dark and carries the
+`ReveilleColors` extension, and — the part a human eyeballing a screen could
+actually miss — that no `FloatingActionButton`, `Icons.add`, "counter" or
+"Flutter Demo" string survives anywhere in the tree. The Android build itself is
+already verified by `assembleDebug` and a release APK in S-1.
+
+Reversible: yes; the tests stay useful either way.
+
+## 2026-08-01 — P0-1 — iOS bundle identifier set to `dev.reveille`
+Options considered: leave the template's `dev.reveille.reveille`, or match the
+Android applicationId.
+Chose: match, for the same reason as the Android rename in S-1 — the specs name
+`dev.reveille` throughout. Deployment target also moved 13.0 → 26.0 across all
+three build configurations, which AlarmKit requires per
+docs/05_NATIVE_CONTRACTS.md.
+Reversible: not after first App Store submission.
+
 ## 2026-08-01 — S-3 — Seed review: seven disagreements logged rather than silently changed
 
 S-3 asks me to read the seeded Kotlin and Dart and record where I disagree

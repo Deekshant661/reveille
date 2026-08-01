@@ -7,6 +7,7 @@ Claude Code appends one row per completed task. Do not edit by hand.
 | S-1 | DONE | `pubspec.yaml`, `android/**`, `lib/main.dart`, `lib/app.dart`, `lib/ui/theme/{colors,theme}.dart`, `tool/check_privacy.sh` | Seed compiles. `flutter analyze` clean; `./gradlew assembleDebug` and `flutter build apk --release` both succeed. Five decisions logged in `DECISIONS.md`. |
 | S-2 | DONE | `test/domain/rep_state_machine_test.dart` | 19/19 green. All five failures traced to one sign error in the test's `squatFrame()` fixture, not to `RepStateMachine`; `lib/` was not touched. Added two guard tests over the fixture itself. `bash tool/verify.sh` passes end to end. |
 | S-3 | DONE | `DECISIONS.md`, `PROGRESS.md` | Seed reviewed. Seven disagreements logged rather than silently changed, each routed to the task that fixes it; two are correctness bugs that would cost a missed alarm (repeat-loss on an incomplete mission, and the ring screen opening the wrong route). Seed-coverage table above. No code changed. |
+| P0-1 | DONE | `lib/**` (tree + `.gitkeep`), `ios/Runner.xcodeproj/project.pbxproj`, `test/ui/app_scaffold_test.dart` | Directory tree per architecture doc. iOS deployment target 13.0 → 26.0, bundle id → `dev.reveille`. Counter demo gone. `flutter run` replaced by three widget tests (no emulator/Xcode here) — see `DECISIONS.md`. |
 
 ## Seed coverage against the build plan
 
