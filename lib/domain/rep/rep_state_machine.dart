@@ -2,7 +2,7 @@ import 'exercise_profile.dart';
 import 'form_validator.dart';
 import 'joint_angle.dart';
 import 'side_lock.dart';
-import 'signal_fusion.dart';
+import 'signal_provider.dart';
 
 enum RepPhase { idle, calibrating, ready, down, up, complete, aborted }
 
@@ -79,18 +79,18 @@ class RepEvent {
 /// all three run against.
 class RepStateMachine {
   RepStateMachine({required this.profile, required this.repTarget})
-    : _sideLock = SideLock(),
-      _fusion = null {
-    if (profile.usesSignalFusion) {
-      _fusionInit();
-    }
+    : _sideLock = SideLock() {
+    _signal = SignalProvider.forProfile(profile, _sideLock);
   }
 
   final ExerciseProfile profile;
   final int repTarget;
 
   final SideLock _sideLock;
-  SignalFusion? _fusion;
+
+  /// How a frame becomes a depth number. Chosen once from the profile, so the
+  /// transition logic below never asks what exercise this is.
+  late final SignalProvider _signal;
 
   RepPhase _phase = RepPhase.idle;
   int _reps = 0;
@@ -115,10 +115,6 @@ class RepStateMachine {
   int get reps => _reps;
   BodySide? get lockedSide => _sideLock.lockedSide;
 
-  void _fusionInit() {
-    _fusion = SignalFusion(profile: profile, sideLock: _sideLock);
-  }
-
   void begin() {
     _phase = RepPhase.calibrating;
     _reps = 0;
@@ -126,8 +122,7 @@ class RepStateMachine {
     _stableFrames = 0;
     _formBrokenThisRep = false;
     _maxDepthSinceTop = 0;
-    _sideLock.reset();
-    _fusion?.reset();
+    _signal.reset();
   }
 
   void abort() => _phase = RepPhase.aborted;
@@ -135,8 +130,7 @@ class RepStateMachine {
   void recalibrate() {
     _phase = RepPhase.calibrating;
     _stableFrames = 0;
-    _sideLock.reset();
-    _fusion?.reset();
+    _signal.reset();
   }
 
   /// Feed one frame. Returns the event to emit, or null if nothing changed
@@ -183,77 +177,32 @@ class RepStateMachine {
   }
 
   RepEvent? _calibrate(PoseFrame frame) {
-    if (profile.requiresSideLock) _sideLock.observe(frame);
+    _signal.observe(frame);
 
     _stableFrames++;
     if (_stableFrames < _framesForStableCalibration) {
       return _emit(hint: Hint.getIntoPosition);
     }
 
-    if (profile.requiresSideLock) {
-      _sideLock.commit();
-      _fusion?.calibrateBaseline(frame);
-    }
+    _signal.calibrate(frame);
     _phase = RepPhase.ready;
     return _emit();
   }
 
   /// Current descent depth on a common 0..1 scale, where 1.0 is full depth.
-  /// Both the simple single-angle path and the fused pushup path normalise onto
-  /// this scale so the transition logic below has no exercise-specific branches.
+  ///
+  /// Every exercise reaches this scale through its own [SignalProvider], so
+  /// the transition logic below has no exercise-specific branches at all. That
+  /// is the point: squats and jumping jacks work, and a change to the pushup
+  /// path must not be able to break them.
   double? _depth(PoseFrame frame) {
-    if (profile.usesSignalFusion) {
-      final reading = _fusion!.read(frame);
-      if (reading.disagree) {
-        _pendingFormHint = Hint.signalsDisagree;
-        return null;
-      }
-      _pendingFormHint = _formHint(frame);
-      return reading.normalisedDepth;
-    }
+    final reading = _signal.read(frame);
 
-    final angle = _primaryAngle(frame);
-    if (angle == null) return null;
-    final span = profile.upThreshold - profile.downThreshold;
-    _pendingFormHint = _formHint(frame);
-    return ((profile.upThreshold - angle) / span).clamp(0.0, 1.0);
-  }
-
-  double? _primaryAngle(PoseFrame frame) {
-    switch (profile.type) {
-      case ExerciseType.squat:
-        final l = angleAt(
-          frame[Lm.leftHip],
-          frame[Lm.leftKnee],
-          frame[Lm.leftAnkle],
-        );
-        final r = angleAt(
-          frame[Lm.rightHip],
-          frame[Lm.rightKnee],
-          frame[Lm.rightAnkle],
-        );
-        if (l == null) return r;
-        if (r == null) return l;
-        return (l + r) / 2;
-      case ExerciseType.jumpingJack:
-        final l = angleAt(
-          frame[Lm.leftHip],
-          frame[Lm.leftShoulder],
-          frame[Lm.leftWrist],
-        );
-        final r = angleAt(
-          frame[Lm.rightHip],
-          frame[Lm.rightShoulder],
-          frame[Lm.rightWrist],
-        );
-        if (l == null) return r;
-        if (r == null) return l;
-        return (l + r) / 2;
-      case ExerciseType.pushup:
-      case ExerciseType.kneePushup:
-      case ExerciseType.inclinePushup:
-        return null; // handled by fusion
-    }
+    // A signal-level complaint (the fused signals contradicting each other)
+    // outranks a form note: if we cannot trust the reading, commenting on
+    // someone's hips is guesswork.
+    _pendingFormHint = reading.hint ?? _formHint(frame);
+    return reading.depth;
   }
 
   /// The secondary-joint check for this exercise.

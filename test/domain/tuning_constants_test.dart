@@ -75,6 +75,54 @@ void main() {
     });
   });
 
+  group('the state machine has no exercise-specific branches', () {
+    test('rep_state_machine.dart never mentions a concrete exercise', () {
+      // P2-17: "No branching inside the state machine's transition logic —
+      // inject a signal provider per profile." Squats and jumping jacks work;
+      // a pushup change must not be able to break them, and it cannot if the
+      // counting logic does not know which exercise it is running.
+      final source = File(
+        'lib/domain/rep/rep_state_machine.dart',
+      ).readAsLinesSync();
+
+      final offenders = <String>[];
+      for (var i = 0; i < source.length; i++) {
+        final code = source[i].split('//').first;
+        for (final needle in <String>[
+          'ExerciseType.',
+          'usesSignalFusion',
+          'requiresSideLock',
+          'isPushup',
+        ]) {
+          if (code.contains(needle)) {
+            offenders.add('line ${i + 1}: $needle');
+          }
+        }
+      }
+
+      expect(
+        offenders,
+        isEmpty,
+        reason:
+            'the counting logic must not know which exercise it is '
+            'running:\n${offenders.join('\n')}',
+      );
+    });
+
+    test('every profile declares exactly one counting strategy', () {
+      for (final type in ExerciseType.values) {
+        final p = ExerciseProfile.of(type);
+        expect(
+          p.usesSignalFusion,
+          p.primaryJoints.isEmpty,
+          reason:
+              '\${type.name}: a profile either fuses signals or names a joint '
+              'triple, never both and never neither',
+        );
+      }
+    });
+  });
+
   group('profile invariants', () {
     test('every profile is internally consistent', () {
       for (final type in ExerciseType.values) {

@@ -11,6 +11,38 @@ Reversible: yes/no
 
 ---
 
+## 2026-08-02 — P2-17 pulled forward — Structural work scheduled after a port is done before it
+Options considered:
+- Follow the build plan's order: port to Kotlin at P2-7, unify the Dart
+  structure at P2-17, then revisit the port.
+- Do the structural work first, port once against the settled shape.
+
+Chose: first. Two changes were queued against `rep_state_machine.dart` — the
+duplicate form logic and the signal-provider injection — and both were
+scheduled for P2-17, *after* the Kotlin port at P2-7. Porting the unsettled
+structure would have meant writing the Kotlin twice, and a second port is
+exactly where divergence between the reference implementation and its ports
+creeps in. The parity fixture would then be checking two implementations that
+had drifted for structural reasons rather than behavioural ones.
+
+Both are now done. The state machine holds one `SignalProvider` and its
+transition logic contains **no** reference to a concrete exercise — verified by
+a test that greps the file for `ExerciseType.`, `usesSignalFusion`,
+`requiresSideLock` and `isPushup`, so the branches cannot creep back.
+
+The primary joint triples moved into `ExerciseProfile` as data, so adding an
+exercise is a profile entry rather than a new `switch` arm in the counting
+logic.
+
+**The parity fixture passed unchanged through both refactors**, which is what
+establishes the behaviour is identical rather than my reading of the diff.
+
+Standing instruction taken from the human for the rest of the build: if a change
+is scheduled for a later task but touches a file about to be ported, do it
+early, log it here, and continue.
+
+Reversible: yes, but there is no reason to.
+
 ## 2026-08-02 — P1-16 — Lightened the `rust` token from `#C4573F` to `#D17D6A`
 Options considered:
 - Keep the spec's hex and accept the contrast failure.

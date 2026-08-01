@@ -18,6 +18,15 @@ enum ExerciseType {
       ExerciseType.values.firstWhere((e) => e.name == s);
 }
 
+/// Three landmarks whose interior angle at [b] is a counting signal.
+class JointTriple {
+  const JointTriple(this.a, this.b, this.c);
+
+  final int a;
+  final int b;
+  final int c;
+}
+
 /// Which body side the primary joint chain is read from.
 enum BodySide { left, right }
 
@@ -37,6 +46,7 @@ class ExerciseProfile {
     required this.confidenceFloor,
     required this.requiredLandmarks,
     required this.formJointTolerance,
+    this.primaryJoints = const <JointTriple>[],
     this.requiresSideLock = false,
     this.usesSignalFusion = false,
     this.elbowWeight = 0.0,
@@ -62,6 +72,13 @@ class ExerciseProfile {
   /// rep is rejected with a form hint.
   final double formJointTolerance;
 
+  /// The joint triples the primary counting angle is read from, averaged.
+  ///
+  /// Data rather than a `switch` in the signal provider: adding an exercise
+  /// should be a profile entry and nothing else. Empty for the pushup
+  /// variants, which fuse two signals instead — see [usesSignalFusion].
+  final List<JointTriple> primaryJoints;
+
   final bool requiresSideLock;
   final bool usesSignalFusion;
   final double elbowWeight;
@@ -75,6 +92,7 @@ class ExerciseProfile {
       downThreshold >= 0 &&
       upThreshold <= 180 &&
       requiredLandmarks.isNotEmpty &&
+      (usesSignalFusion == primaryJoints.isEmpty) &&
       (!usesSignalFusion ||
           (elbowWeight + displacementWeight - 1.0).abs() < 1e-9);
 
@@ -187,6 +205,10 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
     confidenceFloor: 0.5,
     requiredLandmarks: _squatLandmarks,
     formJointTolerance: 35,
+    primaryJoints: <JointTriple>[
+      JointTriple(Lm.leftHip, Lm.leftKnee, Lm.leftAnkle),
+      JointTriple(Lm.rightHip, Lm.rightKnee, Lm.rightAnkle),
+    ],
   ),
   ExerciseType.jumpingJack: const ExerciseProfile(
     type: ExerciseType.jumpingJack,
@@ -197,6 +219,10 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
     confidenceFloor: 0.5,
     requiredLandmarks: _jackLandmarks,
     formJointTolerance: 45,
+    primaryJoints: <JointTriple>[
+      JointTriple(Lm.leftHip, Lm.leftShoulder, Lm.leftWrist),
+      JointTriple(Lm.rightHip, Lm.rightShoulder, Lm.rightWrist),
+    ],
   ),
   ExerciseType.pushup: const ExerciseProfile(
     type: ExerciseType.pushup,
