@@ -1,0 +1,111 @@
+# Reveille — Product Specification
+
+## One line
+
+An alarm that keeps ringing until you've done your squats, and the camera is the
+only judge.
+
+## The wedge
+
+Every competitor in this category paywalls the thing that makes it work. Pushy is
+a paid app. IronWake, Wayk and Get Up gate missions behind subscriptions. Alarmy
+paywalls and shows ads. Across all of them the top review complaint is the
+paywall, and the second is unreliability.
+
+Reveille is free, has no ads, no subscription, no accounts, no network permission
+at all, and its whole reason to exist is that the alarm actually works. The
+privacy story isn't a feature bullet — it's structural. There is no server to
+leak anything.
+
+## Who it's for
+
+Someone who snoozes four times and hates themselves for it. They have already
+tried moving the phone across the room. They *want* the friction. This matters
+because it means we do not need bulletproof anti-cheat — the user is not our
+adversary, their 5am self is. Design for the sleepy, not the malicious.
+
+## The core loop
+
+1. Alarm fires. Screen wakes, full-screen, loud, over the lock screen.
+2. Only control is `Start`. No snooze button exists.
+3. Camera opens. Full-body framing guide appears.
+4. User squats. Reps count up with audio confirmation per rep.
+5. Target hit. Alarm silences. Brief summary, then out.
+
+The user never types, never solves a puzzle, never scans anything. They stand up
+and move. That's the whole product.
+
+## v1 scope — must have
+
+**Alarms**
+- Create, edit, delete, enable/disable
+- One-off or repeating by weekday
+- Per-alarm label, sound, volume ramp, vibration toggle
+- Per-alarm mission config: exercise type and rep target
+
+**Reliability**
+- Fires when app is closed, killed, and phone is locked
+- Survives device reboot
+- Survives app update
+- Survives timezone change
+- Rings at alarm-stream volume regardless of media volume
+
+**Mission**
+- Squats, jumping jacks, and pushups (standard, knee, incline)
+- On-device pose detection, no frames leave the device
+- Live skeleton overlay, live rep count, per-rep audio cue
+- Placement calibration before counting starts
+- Form feedback when a rep doesn't count and why
+
+**Escape hatch**
+- Long-press 10 seconds to abort. Non-negotiable safety requirement — someone
+  will have a genuine emergency. It is deliberately unpleasant, not hidden.
+  Aborts are logged and shown in the streak view as breaks.
+
+**Onboarding**
+- Permission wizard: camera, notifications, exact alarm, full-screen intent,
+  battery optimisation exemption
+- Manufacturer-aware autostart instructions (see P1-12)
+- A test alarm 60 seconds out, so the user proves it works before trusting it
+
+Pushups are in scope and are the hardest part of the build. They need enforced
+camera placement, near-side landmark locking, and multi-signal fusion rather than
+a single joint angle — see `docs/06_PUSHUP_STRATEGY.md`. They ship marked `beta`
+if they don't clear 90% detection in Phase 5 tuning, because an inaccurate counter
+is worse than an honest label.
+
+## v1 scope — explicitly out
+
+Sleep tracking, social features, sharing, Wear OS, widgets, any
+monetisation, cloud backup, accounts, multiple profiles, custom exercises.
+
+## Non-functional requirements
+
+| Requirement | Target |
+|---|---|
+| Pose pipeline framerate | ≥ 15 FPS on Redmi Note-class hardware |
+| Ring screen cold start | < 2s from alarm fire to visible UI |
+| Rep detection latency | < 200ms from movement to count |
+| Rep detection, squats & jacks | ≥ 95% on tuning corpus |
+| Rep detection, pushups | ≥ 90% at enforced placement |
+| False positive rate | < 5% on tuning corpus |
+| Battery per 60s mission | < 3% |
+| Release APK size | < 40 MB |
+| Min Android | API 26 (8.0) |
+| Min iOS | 26.0 — AlarmKit requires it |
+
+## Voice and copy
+
+Plain, direct, awake. Never chirpy — nobody wants enthusiasm at 5am. Never
+sarcastic about the user's failure either.
+
+- Buttons say what happens: `Start squats`, not `Continue`
+- The counter counts down remaining, not up completed: `12 to go`
+- Form feedback is specific: `Go lower` beats `Invalid rep`
+- Errors state the fix: `Step back so your feet are in frame`
+- Empty alarm list: `No alarms yet. Add one and it'll wake you properly.`
+
+## What success looks like at launch
+
+A user sets an alarm, force-kills the app, sleeps, and is woken. That's it.
+Everything else is secondary to that single sentence being true.

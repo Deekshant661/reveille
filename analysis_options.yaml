@@ -1,0 +1,31 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  language:
+    strict-casts: true
+    strict-raw-types: true
+    strict-inference: true
+  errors:
+    avoid_print: error
+    prefer_const_constructors: error
+    always_declare_return_types: error
+    require_trailing_commas: error
+    prefer_final_locals: error
+    unawaited_futures: error
+    missing_return: error
+    dead_code: error
+  exclude:
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+
+linter:
+  rules:
+    - always_declare_return_types
+    - avoid_print
+    - prefer_final_locals
+    - prefer_const_constructors
+    - require_trailing_commas
+    - unawaited_futures
+    - avoid_dynamic_calls
+    - use_super_parameters
+    - sort_child_properties_last

@@ -1,0 +1,193 @@
+import 'joint_angle.dart';
+
+enum ExerciseType {
+  squat,
+  jumpingJack,
+  pushup,
+  kneePushup,
+  inclinePushup;
+
+  bool get isPushup =>
+      this == ExerciseType.pushup ||
+      this == ExerciseType.kneePushup ||
+      this == ExerciseType.inclinePushup;
+
+  String get wireName => name;
+
+  static ExerciseType fromWire(String s) =>
+      ExerciseType.values.firstWhere((e) => e.name == s);
+}
+
+/// Which body side the primary joint chain is read from.
+enum BodySide { left, right }
+
+/// Thresholds and gates for one exercise.
+///
+/// IMPORTANT: every numeric threshold in the constants block below is a STATED
+/// GUESS awaiting Phase 5 tuning against a real corpus. They are grouped in one
+/// place deliberately so that tuning is a single-file edit and the test suite
+/// immediately reports collateral damage to other exercises.
+class ExerciseProfile {
+  const ExerciseProfile({
+    required this.type,
+    required this.downThreshold,
+    required this.upThreshold,
+    required this.minRepMs,
+    required this.maxRepMs,
+    required this.confidenceFloor,
+    required this.requiredLandmarks,
+    required this.formJointTolerance,
+    this.requiresSideLock = false,
+    this.usesSignalFusion = false,
+    this.elbowWeight = 0.0,
+    this.displacementWeight = 0.0,
+  });
+
+  final ExerciseType type;
+
+  /// Primary joint angle below which we consider the athlete "down".
+  final double downThreshold;
+
+  /// Primary joint angle above which we consider them "up" again. Must be
+  /// meaningfully higher than [downThreshold] — the gap is the hysteresis band
+  /// that stops landmark jitter at a single threshold double-counting a rep.
+  final double upThreshold;
+
+  final int minRepMs;
+  final int maxRepMs;
+  final double confidenceFloor;
+  final Set<int> requiredLandmarks;
+
+  /// Permitted deviation, in degrees, of the secondary form joint before the
+  /// rep is rejected with a form hint.
+  final double formJointTolerance;
+
+  final bool requiresSideLock;
+  final bool usesSignalFusion;
+  final double elbowWeight;
+  final double displacementWeight;
+
+  double get hysteresisGap => upThreshold - downThreshold;
+
+  bool get isConsistent =>
+      hysteresisGap > 0 &&
+      minRepMs < maxRepMs &&
+      downThreshold >= 0 &&
+      upThreshold <= 180 &&
+      requiredLandmarks.isNotEmpty &&
+      (!usesSignalFusion ||
+          (elbowWeight + displacementWeight - 1.0).abs() < 1e-9);
+
+  static ExerciseProfile of(ExerciseType type) => _profiles[type]!;
+}
+
+// ---------------------------------------------------------------------------
+// TUNING CONSTANTS — all stated guesses. Phase 5 task P5-2 and P5-3 replace
+// these with measured values. Do not scatter magic numbers elsewhere.
+// ---------------------------------------------------------------------------
+
+const _squatDown = 100.0; // knee angle at bottom of a parallel squat
+const _squatUp = 160.0; // knee angle standing, allowing soft lock
+const _pushupDown = 100.0; // elbow angle at bottom
+const _pushupUp = 155.0; // elbow angle at top
+const _jackDown = 30.0; // shoulder abduction, arms at sides
+const _jackUp = 140.0; // shoulder abduction, arms overhead
+
+const _squatLandmarks = <int>{
+  Lm.leftHip, Lm.rightHip,
+  Lm.leftKnee, Lm.rightKnee,
+  Lm.leftAnkle, Lm.rightAnkle,
+  Lm.leftShoulder, Lm.rightShoulder,
+};
+
+const _jackLandmarks = <int>{
+  Lm.leftShoulder, Lm.rightShoulder,
+  Lm.leftElbow, Lm.rightElbow,
+  Lm.leftWrist, Lm.rightWrist,
+  Lm.leftHip, Lm.rightHip,
+  Lm.leftAnkle, Lm.rightAnkle,
+};
+
+const _pushupLandmarks = <int>{
+  Lm.leftShoulder, Lm.rightShoulder,
+  Lm.leftElbow, Lm.rightElbow,
+  Lm.leftWrist, Lm.rightWrist,
+  Lm.leftHip, Lm.rightHip,
+  Lm.leftKnee, Lm.rightKnee,
+  Lm.leftAnkle, Lm.rightAnkle,
+};
+
+/// Knee pushups do not require ankles in frame — the feet are often out of
+/// shot and demanding them would block a legitimate variant.
+const _kneePushupLandmarks = <int>{
+  Lm.leftShoulder, Lm.rightShoulder,
+  Lm.leftElbow, Lm.rightElbow,
+  Lm.leftWrist, Lm.rightWrist,
+  Lm.leftHip, Lm.rightHip,
+  Lm.leftKnee, Lm.rightKnee,
+};
+
+final Map<ExerciseType, ExerciseProfile> _profiles = {
+  ExerciseType.squat: const ExerciseProfile(
+    type: ExerciseType.squat,
+    downThreshold: _squatDown,
+    upThreshold: _squatUp,
+    minRepMs: 700,
+    maxRepMs: 8000,
+    confidenceFloor: 0.5,
+    requiredLandmarks: _squatLandmarks,
+    formJointTolerance: 35,
+  ),
+  ExerciseType.jumpingJack: const ExerciseProfile(
+    type: ExerciseType.jumpingJack,
+    downThreshold: _jackDown,
+    upThreshold: _jackUp,
+    minRepMs: 400,
+    maxRepMs: 5000,
+    confidenceFloor: 0.5,
+    requiredLandmarks: _jackLandmarks,
+    formJointTolerance: 45,
+  ),
+  ExerciseType.pushup: const ExerciseProfile(
+    type: ExerciseType.pushup,
+    downThreshold: _pushupDown,
+    upThreshold: _pushupUp,
+    minRepMs: 800,
+    maxRepMs: 10000,
+    confidenceFloor: 0.4, // lower: prone bodies detect worse, fusion compensates
+    requiredLandmarks: _pushupLandmarks,
+    formJointTolerance: 25, // body line, tight — this is the sag/pike gate
+    requiresSideLock: true,
+    usesSignalFusion: true,
+    elbowWeight: 0.5,
+    displacementWeight: 0.5,
+  ),
+  ExerciseType.kneePushup: const ExerciseProfile(
+    type: ExerciseType.kneePushup,
+    downThreshold: _pushupDown,
+    upThreshold: _pushupUp,
+    minRepMs: 800,
+    maxRepMs: 10000,
+    confidenceFloor: 0.4,
+    requiredLandmarks: _kneePushupLandmarks,
+    formJointTolerance: 30,
+    requiresSideLock: true,
+    usesSignalFusion: true,
+    elbowWeight: 0.5,
+    displacementWeight: 0.5,
+  ),
+  ExerciseType.inclinePushup: const ExerciseProfile(
+    type: ExerciseType.inclinePushup,
+    downThreshold: 105.0,
+    upThreshold: _pushupUp,
+    minRepMs: 700,
+    maxRepMs: 10000,
+    confidenceFloor: 0.4,
+    requiredLandmarks: _pushupLandmarks,
+    formJointTolerance: 35, // relaxed: torso is angled by design
+    requiresSideLock: true,
+    usesSignalFusion: true,
+    elbowWeight: 0.6,
+    displacementWeight: 0.4,
+  ),
+};

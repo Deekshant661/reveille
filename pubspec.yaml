@@ -1,0 +1,34 @@
+name: reveille
+description: An alarm that stops when you've done the reps. Free, private, on-device.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.5.1
+  go_router: ^14.2.0
+  drift: ^2.18.0
+  sqlite3_flutter_libs: ^0.5.20
+  sqlcipher_flutter_libs: ^0.6.0
+  path_provider: ^2.1.3
+  flutter_secure_storage: ^9.2.2
+  google_fonts: ^6.2.1
+  permission_handler: ^11.3.1
+  device_info_plus: ^10.1.0
+  timezone: ^0.9.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  drift_dev: ^2.18.0
+  build_runner: ^2.4.11
+  mocktail: ^1.0.4
+
+flutter:
+  uses-material-design: true
