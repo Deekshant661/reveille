@@ -116,28 +116,32 @@ void main() {
       );
     });
 
-    test('arms not overhead is flagged', () {
+    test('neither arms nor feet moving is at rest, and says nothing', () {
+      // Both "failing" is simply someone standing ready. Telling them to put
+      // their arms up would be nonsense, and it would fire on every frame
+      // between reps.
       expect(
-        FormValidator.check(profile, jack(armsUp: false, feetApart: true)).hint,
-        Hint.armsNotUp,
+        FormValidator.check(
+          profile,
+          jack(armsUp: false, feetApart: false),
+        ).isOk,
+        isTrue,
       );
     });
 
-    test('feet together is flagged', () {
+    test('an arms-only jack is caught — it would otherwise count', () {
+      // Shoulder abduction is the primary counting signal, so an arms-only
+      // jack passes the rep gate. This check is the only thing that catches
+      // it, which makes it the most valuable of the two.
       expect(
         FormValidator.check(profile, jack(armsUp: true, feetApart: false)).hint,
         Hint.feetNotApart,
       );
     });
 
-    test('when both fail, the arms are reported first', () {
-      // People tire out of the arms long before the legs, so it is the more
-      // likely fault and the more useful thing to say.
+    test('a feet-only jack reports the arms', () {
       expect(
-        FormValidator.check(
-          profile,
-          jack(armsUp: false, feetApart: false),
-        ).hint,
+        FormValidator.check(profile, jack(armsUp: false, feetApart: true)).hint,
         Hint.armsNotUp,
       );
     });

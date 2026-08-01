@@ -109,6 +109,7 @@ key set and the copy map diverge either way.
   content below the fold unrendered.
 - **`find.bySemanticsLabel` failing to disambiguate is usually a real
   accessibility bug**, not a test problem.
+| P2-17 (partial, pulled forward) | DONE | `lib/domain/rep/{rep_state_machine,form_validator}.dart`, `tool/generate_parity_fixture.dart`, `test/fixtures/rep_parity.json`, `test/domain/form_validator_test.dart` | Unified the duplicate form logic **before** the Kotlin port rather than after, so the port is written once against the settled structure. `RepStateMachine`'s two inline methods now delegate to `FormValidator`. Squat and pushup behaviour is byte-identical — the parity fixture passed unchanged, which is what confirmed it. Jacks gained form checking they never had (the inline version returned null for them), and fixing the rule properly exposed that the P2-4 version was **wrong**: it re-checked "arms up", duplicating the primary abduction gate, and so fired on every frame at rest. It now catches *half* reps instead — arms-only (which passes the primary gate and would otherwise count) and feet-only. Fixture grew to 24 cases with three jack additions so the port must implement it. **Note:** the signal-provider injection P2-17 also asks for is still outstanding. |
 
 ## DEFERRED WORK — pick up when Phase 2 is done
 

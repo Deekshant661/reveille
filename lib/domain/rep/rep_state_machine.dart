@@ -1,4 +1,5 @@
 import 'exercise_profile.dart';
+import 'form_validator.dart';
 import 'joint_angle.dart';
 import 'side_lock.dart';
 import 'signal_fusion.dart';
@@ -207,14 +208,14 @@ class RepStateMachine {
         _pendingFormHint = Hint.signalsDisagree;
         return null;
       }
-      _pendingFormHint = _pushupFormHint(reading);
+      _pendingFormHint = _formHint(frame);
       return reading.normalisedDepth;
     }
 
     final angle = _primaryAngle(frame);
     if (angle == null) return null;
     final span = profile.upThreshold - profile.downThreshold;
-    _pendingFormHint = _simpleFormHint(frame);
+    _pendingFormHint = _formHint(frame);
     return ((profile.upThreshold - angle) / span).clamp(0.0, 1.0);
   }
 
@@ -255,30 +256,19 @@ class RepStateMachine {
     }
   }
 
-  String? _simpleFormHint(PoseFrame frame) {
-    if (profile.type != ExerciseType.squat) return null;
-    // Torso angle catches the classic squat fault of folding forward at the hip
-    // rather than sitting down.
-    final torso = angleAt(
-      frame[Lm.leftShoulder],
-      frame[Lm.leftHip],
-      frame[Lm.leftKnee],
-    );
-    if (torso == null) return null;
-    return torso < (90 - profile.formJointTolerance)
-        ? Hint.backNotStraight
-        : null;
-  }
-
-  String? _pushupFormHint(FusedReading r) {
-    final line = r.bodyLineAngle;
-    if (line == null) return null;
-    // A straight body line reads near 180 degrees at shoulder-hip-knee.
-    final deviation = 180 - line;
-    if (deviation > profile.formJointTolerance) return Hint.hipsSagging;
-    if (deviation < -profile.formJointTolerance) return Hint.hipsPiking;
-    return null;
-  }
+  /// The secondary-joint check for this exercise.
+  ///
+  /// Delegates to [FormValidator], which is the single implementation of every
+  /// form rule. This used to be two inline methods here — one for squats, one
+  /// for pushups — duplicating what the validator already did. Two copies of a
+  /// rule that Phase 5 will tune is two copies that can drift, and the Kotlin
+  /// and Swift ports would have had to reproduce whichever one happened to be
+  /// live.
+  String? _formHint(PoseFrame frame) => FormValidator.check(
+    profile,
+    frame,
+    lockedSide: _sideLock.lockedSide,
+  ).hint;
 
   RepEvent? _count(PoseFrame frame) {
     final depth = _depth(frame);

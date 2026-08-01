@@ -41,7 +41,7 @@ abstract final class FormValidator {
     BodySide? lockedSide,
   }) => switch (profile.type) {
     ExerciseType.squat => _squatTorso(profile, frame),
-    ExerciseType.jumpingJack => _jackArms(profile, frame),
+    ExerciseType.jumpingJack => _jackHalfRep(profile, frame),
     ExerciseType.pushup ||
     ExerciseType.kneePushup ||
     ExerciseType.inclinePushup => _pushupBodyLine(
@@ -70,33 +70,48 @@ abstract final class FormValidator {
         : FormVerdict(measured: torso);
   }
 
-  /// Jumping jacks: are the arms actually going overhead, and the feet apart.
+  /// Jumping jacks: did the *other half* of the movement happen.
   ///
-  /// Two checks rather than one because the two halves fail independently —
-  /// people tire out of the arms long before the legs.
-  static FormVerdict _jackArms(ExerciseProfile profile, PoseFrame frame) {
-    final leftWrist = frame[Lm.leftWrist];
-    final rightWrist = frame[Lm.rightWrist];
+  /// The subtlety is that shoulder abduction is already the **primary**
+  /// counting signal, so re-checking "are the arms up" as a form rule would
+  /// duplicate it — and would fire on every frame at rest, where arms-down is
+  /// the correct position rather than a fault. Telling someone standing ready
+  /// to put their arms up is nonsense.
+  ///
+  /// What is genuinely worth catching is a *half* jack, where one half of the
+  /// body moves and the other does not:
+  ///
+  /// - arms overhead, feet still together → `feet_not_apart`
+  /// - feet apart, arms still down       → `arms_not_up`
+  /// - neither                            → at rest, say nothing
+  /// - both                               → a real jack
+  ///
+  /// The arms-only case matters most: it passes the primary gate, so without
+  /// this check it would count as a rep.
+  static FormVerdict _jackHalfRep(ExerciseProfile profile, PoseFrame frame) {
     final nose = frame[Lm.nose];
 
-    // y grows downward, so "above the head" means a smaller y than the nose.
-    final armsUp = leftWrist.y < nose.y && rightWrist.y < nose.y;
+    // y grows downward, so a wrist above the head has the smaller y.
+    final armsUp =
+        frame[Lm.leftWrist].y < nose.y && frame[Lm.rightWrist].y < nose.y;
 
     final ankleGap = (frame[Lm.leftAnkle].x - frame[Lm.rightAnkle].x).abs();
     final shoulderGap = (frame[Lm.leftShoulder].x - frame[Lm.rightShoulder].x)
         .abs();
 
-    // Normalised against shoulder width so it is invariant to how far away the
-    // athlete stands.
-    final feetApart = shoulderGap > 1e-4
-        ? ankleGap / shoulderGap >= _jackAnkleSpreadRatio
-        : false;
+    // Normalised against shoulder width so it does not depend on how far from
+    // the camera the athlete stands.
+    final feetApart =
+        shoulderGap > 1e-4 && ankleGap / shoulderGap >= jackAnkleSpreadRatio;
 
-    if (!armsUp) {
-      return FormVerdict(hint: Hint.armsNotUp, measured: nose.y - leftWrist.y);
-    }
-    if (!feetApart) {
+    if (armsUp && !feetApart) {
       return FormVerdict(hint: Hint.feetNotApart, measured: ankleGap);
+    }
+    if (feetApart && !armsUp) {
+      return FormVerdict(
+        hint: Hint.armsNotUp,
+        measured: nose.y - frame[Lm.leftWrist].y,
+      );
     }
     return FormVerdict(measured: ankleGap);
   }
@@ -138,8 +153,4 @@ abstract final class FormValidator {
 
   /// A straight shoulder–hip–knee line.
   static const double _straightBodyLine = 180;
-
-  /// Ankles must be at least this multiple of shoulder width apart to count as
-  /// a jumping jack's open position.
-  static const double _jackAnkleSpreadRatio = jackAnkleSpreadRatio;
 }

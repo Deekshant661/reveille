@@ -142,7 +142,11 @@ List<List<double>> squatPoseFoldedTorso(double kneeAngle) {
 }
 
 /// Shoulder abduction angle for a jumping jack.
-List<List<double>> jackPose(double abduction, {double confidence = 1.0}) {
+List<List<double>> jackPose(
+  double abduction, {
+  double confidence = 1.0,
+  bool? feetApart,
+}) {
   final marks = _blank(confidence);
   const shX = 0.5;
   const shY = 0.35;
@@ -177,7 +181,10 @@ List<List<double>> jackPose(double abduction, {double confidence = 1.0}) {
     confidence,
   ];
 
-  final spread = abduction > 90 ? 0.12 : 0.02;
+  // Feet normally track the arms, but can be overridden to build the half-rep
+  // cases: an arms-only jack passes the primary gate and would count without
+  // the form check catching it.
+  final spread = (feetApart ?? abduction > 90) ? 0.12 : 0.02;
   marks[lAnkle] = <double>[_r(shX - spread), 0.95, confidence];
   marks[rAnkle] = <double>[_r(shX + spread), 0.95, confidence];
   marks[nose] = <double>[shX, _r(shY - 0.08), confidence];
@@ -517,6 +524,44 @@ void main() {
       ],
       expectedReps: 1,
       expectedHints: <String>['too_fast'],
+    ),
+    ParityCase(
+      name: 'jumpingJack: an arms-only jack is flagged feet_not_apart',
+      exercise: 'jumpingJack',
+      why:
+          'abduction is the primary gate, so this passes it — the form check '
+          'is the only thing standing between a half rep and a counted rep',
+      frames: <Frame>[
+        Frame(0, jackPose(20), repeat: 50, stepMs: 33),
+        Frame(2000, jackPose(160, feetApart: false)),
+      ],
+      expectedReps: 0,
+      expectedHints: <String>['feet_not_apart'],
+    ),
+    ParityCase(
+      name: 'jumpingJack: a feet-only jack is flagged arms_not_up',
+      exercise: 'jumpingJack',
+      why: 'the opposite half rep',
+      frames: <Frame>[
+        Frame(0, jackPose(20), repeat: 50, stepMs: 33),
+        Frame(2000, jackPose(20, feetApart: true)),
+      ],
+      expectedReps: 0,
+      expectedHints: <String>['arms_not_up'],
+    ),
+    ParityCase(
+      name: 'jumpingJack: at rest, neither half moving, says nothing',
+      exercise: 'jumpingJack',
+      why:
+          'both halves "failing" is someone standing ready — a port that '
+          'nags here fires on every frame between reps',
+      frames: <Frame>[
+        Frame(0, jackPose(20), repeat: 50, stepMs: 33),
+        Frame(2000, jackPose(20)),
+        Frame(4000, jackPose(20)),
+      ],
+      expectedReps: 0,
+      expectedHints: <String>[],
     ),
     ParityCase(
       name: 'jumpingJack: dropout invalidates the rep in progress',
