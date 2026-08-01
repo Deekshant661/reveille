@@ -1,0 +1,17 @@
+targets:
+  $default:
+    builders:
+      json_serializable:
+        options:
+          # Without this, a nested model is written into the JSON map as a Dart
+          # object rather than as a nested map, and `fromJson` then fails with
+          # "type '_Repeat' is not a subtype of type 'Map<String, dynamic>'".
+          # Alarm nests both Repeat and MissionConfig, so every alarm
+          # round-trip depends on it.
+          explicit_to_json: true
+
+          # Enums are written as their names, not their indices. An index would
+          # silently remap every stored alarm the moment a value is inserted
+          # into the middle of ExerciseType — a user's pushup alarm quietly
+          # becoming a squat alarm after an update.
+          field_rename: none
