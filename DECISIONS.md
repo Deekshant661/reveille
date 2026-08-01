@@ -11,6 +11,47 @@ Reversible: yes/no
 
 ---
 
+## 2026-08-01 — S-2 — The seeded rep-counter tests were failing because the *fixture* was wrong, not the state machine
+Options considered:
+- Take the five failures at face value and change `RepStateMachine` until they
+  pass.
+- Work out which side encoded the intended behaviour first.
+
+Chose: the second, and the answer was that `squatFrame()` — the synthetic frame
+builder in the test file — had a sign error. It placed the hip at
+`knee + 0.1 * (sin θ, -cos θ)`, which yields an angle of `180 - θ` and puts the
+hip *below* the knee in every frame. `squatFrame(170)`, named and used
+throughout as "standing upright", actually described a 10° knee bend, so the
+machine never left the top of a rep and the torso form gate fired constantly.
+That is why "rejects a rep that is too fast" was reporting `back_not_straight`.
+
+Evidence the implementation was the correct side: `angleAt` is independently
+verified by `joint_angle_test.dart` (90°, 180°, degenerate inputs), the squat
+thresholds of 100°/160° match the hip–knee–ankle description in
+docs/02_ARCHITECTURE.md, and the test *names* all assume 170 = standing and
+90 = parallel. Only the geometry disagreed.
+
+Fix: `y` term corrected to `+cos θ`, one character. All five failures cleared
+with no change to `lib/`. Two guard tests were added asserting that the fixture
+produces the angle it claims and that a standing hip sits above the knee, since
+the original failure mode disguised a fixture bug as a counter bug.
+
+Reversible: yes, but it should not be — the corrected geometry is the
+anatomically real one.
+
+## 2026-08-01 — S-2 — Adopted the Dart 3.12 formatter output across the seed
+Options considered:
+- Leave the seeded files formatted as hand-written and exclude them from
+  `dart format --set-exit-if-changed`.
+- Run the formatter and commit the result.
+
+Chose: run it. `tool/verify.sh` gates on `dart format --set-exit-if-changed .`,
+so a permanent diff would have blocked every future task. Dart 3.12 ships the
+newer formatting style, which rewrites the trailing-comma and arrow-body layout
+in eight files. No behavioural change; tests were green before and after.
+
+Reversible: no reason to.
+
 ## 2026-08-01 — S-1 — Replace the end-of-life SQLite packages with `package:sqlite3` v3 + a SQLCipher build hook
 Options considered:
 - Keep `sqlite3_flutter_libs` / `sqlcipher_flutter_libs` at the pinned 0.5.x/0.6.x

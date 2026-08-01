@@ -8,11 +8,7 @@ import 'dart:math' as math;
 /// plausible coordinates and low confidence, so ignoring confidence is the
 /// single easiest way to count reps that never happened.
 class Landmark {
-  const Landmark({
-    required this.x,
-    required this.y,
-    required this.confidence,
-  });
+  const Landmark({required this.x, required this.y, required this.confidence});
 
   final double x;
   final double y;
@@ -100,7 +96,7 @@ double distance(Landmark a, Landmark b) {
 
 /// Midpoint of two landmarks, confidence taken as the lower of the two.
 Landmark midpoint(Landmark a, Landmark b) => Landmark(
-      x: (a.x + b.x) / 2,
-      y: (a.y + b.y) / 2,
-      confidence: math.min(a.confidence, b.confidence),
-    );
+  x: (a.x + b.x) / 2,
+  y: (a.y + b.y) / 2,
+  confidence: math.min(a.confidence, b.confidence),
+);

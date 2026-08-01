@@ -80,19 +80,18 @@ class ReveilleColors extends ThemeExtension<ReveilleColors> {
     Color? chalkMute,
     Color? moss,
     Color? rust,
-  }) =>
-      ReveilleColors(
-        ink: ink ?? this.ink,
-        slate: slate ?? this.slate,
-        slateHi: slateHi ?? this.slateHi,
-        bruise: bruise ?? this.bruise,
-        sodium: sodium ?? this.sodium,
-        sodiumDim: sodiumDim ?? this.sodiumDim,
-        chalk: chalk ?? this.chalk,
-        chalkMute: chalkMute ?? this.chalkMute,
-        moss: moss ?? this.moss,
-        rust: rust ?? this.rust,
-      );
+  }) => ReveilleColors(
+    ink: ink ?? this.ink,
+    slate: slate ?? this.slate,
+    slateHi: slateHi ?? this.slateHi,
+    bruise: bruise ?? this.bruise,
+    sodium: sodium ?? this.sodium,
+    sodiumDim: sodiumDim ?? this.sodiumDim,
+    chalk: chalk ?? this.chalk,
+    chalkMute: chalkMute ?? this.chalkMute,
+    moss: moss ?? this.moss,
+    rust: rust ?? this.rust,
+  );
 
   @override
   ReveilleColors lerp(ThemeExtension<ReveilleColors>? other, double t) {

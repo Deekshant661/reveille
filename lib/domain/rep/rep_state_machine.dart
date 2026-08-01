@@ -45,11 +45,9 @@ class RepEvent {
 /// must reproduce this exactly; test/fixtures/rep_parity.json is the contract
 /// all three run against.
 class RepStateMachine {
-  RepStateMachine({
-    required this.profile,
-    required this.repTarget,
-  })  : _sideLock = SideLock(),
-        _fusion = null {
+  RepStateMachine({required this.profile, required this.repTarget})
+    : _sideLock = SideLock(),
+      _fusion = null {
     if (profile.usesSignalFusion) {
       _fusionInit();
     }
@@ -172,14 +170,30 @@ class RepStateMachine {
   double? _primaryAngle(PoseFrame frame) {
     switch (profile.type) {
       case ExerciseType.squat:
-        final l = angleAt(frame[Lm.leftHip], frame[Lm.leftKnee], frame[Lm.leftAnkle]);
-        final r = angleAt(frame[Lm.rightHip], frame[Lm.rightKnee], frame[Lm.rightAnkle]);
+        final l = angleAt(
+          frame[Lm.leftHip],
+          frame[Lm.leftKnee],
+          frame[Lm.leftAnkle],
+        );
+        final r = angleAt(
+          frame[Lm.rightHip],
+          frame[Lm.rightKnee],
+          frame[Lm.rightAnkle],
+        );
         if (l == null) return r;
         if (r == null) return l;
         return (l + r) / 2;
       case ExerciseType.jumpingJack:
-        final l = angleAt(frame[Lm.leftHip], frame[Lm.leftShoulder], frame[Lm.leftWrist]);
-        final r = angleAt(frame[Lm.rightHip], frame[Lm.rightShoulder], frame[Lm.rightWrist]);
+        final l = angleAt(
+          frame[Lm.leftHip],
+          frame[Lm.leftShoulder],
+          frame[Lm.leftWrist],
+        );
+        final r = angleAt(
+          frame[Lm.rightHip],
+          frame[Lm.rightShoulder],
+          frame[Lm.rightWrist],
+        );
         if (l == null) return r;
         if (r == null) return l;
         return (l + r) / 2;
@@ -194,9 +208,15 @@ class RepStateMachine {
     if (profile.type != ExerciseType.squat) return null;
     // Torso angle catches the classic squat fault of folding forward at the hip
     // rather than sitting down.
-    final torso = angleAt(frame[Lm.leftShoulder], frame[Lm.leftHip], frame[Lm.leftKnee]);
+    final torso = angleAt(
+      frame[Lm.leftShoulder],
+      frame[Lm.leftHip],
+      frame[Lm.leftKnee],
+    );
     if (torso == null) return null;
-    return torso < (90 - profile.formJointTolerance) ? Hint.backNotStraight : null;
+    return torso < (90 - profile.formJointTolerance)
+        ? Hint.backNotStraight
+        : null;
   }
 
   String? _pushupFormHint(FusedReading r) {
@@ -268,11 +288,11 @@ class RepStateMachine {
   }
 
   RepEvent _emit({String? hint, bool repCounted = false}) => RepEvent(
-        phase: _phase,
-        reps: _reps,
-        remaining: (repTarget - _reps).clamp(0, repTarget),
-        confidence: _lastConfidence,
-        hint: hint,
-        repCounted: repCounted,
-      );
+    phase: _phase,
+    reps: _reps,
+    remaining: (repTarget - _reps).clamp(0, repTarget),
+    confidence: _lastConfidence,
+    hint: hint,
+    repCounted: repCounted,
+  );
 }

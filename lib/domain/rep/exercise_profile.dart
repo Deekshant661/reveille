@@ -94,37 +94,57 @@ const _jackDown = 30.0; // shoulder abduction, arms at sides
 const _jackUp = 140.0; // shoulder abduction, arms overhead
 
 const _squatLandmarks = <int>{
-  Lm.leftHip, Lm.rightHip,
-  Lm.leftKnee, Lm.rightKnee,
-  Lm.leftAnkle, Lm.rightAnkle,
-  Lm.leftShoulder, Lm.rightShoulder,
+  Lm.leftHip,
+  Lm.rightHip,
+  Lm.leftKnee,
+  Lm.rightKnee,
+  Lm.leftAnkle,
+  Lm.rightAnkle,
+  Lm.leftShoulder,
+  Lm.rightShoulder,
 };
 
 const _jackLandmarks = <int>{
-  Lm.leftShoulder, Lm.rightShoulder,
-  Lm.leftElbow, Lm.rightElbow,
-  Lm.leftWrist, Lm.rightWrist,
-  Lm.leftHip, Lm.rightHip,
-  Lm.leftAnkle, Lm.rightAnkle,
+  Lm.leftShoulder,
+  Lm.rightShoulder,
+  Lm.leftElbow,
+  Lm.rightElbow,
+  Lm.leftWrist,
+  Lm.rightWrist,
+  Lm.leftHip,
+  Lm.rightHip,
+  Lm.leftAnkle,
+  Lm.rightAnkle,
 };
 
 const _pushupLandmarks = <int>{
-  Lm.leftShoulder, Lm.rightShoulder,
-  Lm.leftElbow, Lm.rightElbow,
-  Lm.leftWrist, Lm.rightWrist,
-  Lm.leftHip, Lm.rightHip,
-  Lm.leftKnee, Lm.rightKnee,
-  Lm.leftAnkle, Lm.rightAnkle,
+  Lm.leftShoulder,
+  Lm.rightShoulder,
+  Lm.leftElbow,
+  Lm.rightElbow,
+  Lm.leftWrist,
+  Lm.rightWrist,
+  Lm.leftHip,
+  Lm.rightHip,
+  Lm.leftKnee,
+  Lm.rightKnee,
+  Lm.leftAnkle,
+  Lm.rightAnkle,
 };
 
 /// Knee pushups do not require ankles in frame — the feet are often out of
 /// shot and demanding them would block a legitimate variant.
 const _kneePushupLandmarks = <int>{
-  Lm.leftShoulder, Lm.rightShoulder,
-  Lm.leftElbow, Lm.rightElbow,
-  Lm.leftWrist, Lm.rightWrist,
-  Lm.leftHip, Lm.rightHip,
-  Lm.leftKnee, Lm.rightKnee,
+  Lm.leftShoulder,
+  Lm.rightShoulder,
+  Lm.leftElbow,
+  Lm.rightElbow,
+  Lm.leftWrist,
+  Lm.rightWrist,
+  Lm.leftHip,
+  Lm.rightHip,
+  Lm.leftKnee,
+  Lm.rightKnee,
 };
 
 final Map<ExerciseType, ExerciseProfile> _profiles = {
@@ -154,7 +174,8 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
     upThreshold: _pushupUp,
     minRepMs: 800,
     maxRepMs: 10000,
-    confidenceFloor: 0.4, // lower: prone bodies detect worse, fusion compensates
+    confidenceFloor:
+        0.4, // lower: prone bodies detect worse, fusion compensates
     requiredLandmarks: _pushupLandmarks,
     formJointTolerance: 25, // body line, tight — this is the sag/pike gate
     requiresSideLock: true,

@@ -105,8 +105,8 @@ class SignalFusion {
     if (hasBaseline) {
       // y grows downward in image coordinates, so descending increases y.
       displacement = (sh.y - _topShoulderY!) / _torsoScale!;
-      depthFromDisplacement =
-          (displacement / fullDisplacementTorsoFraction).clamp(0.0, 1.0);
+      depthFromDisplacement = (displacement / fullDisplacementTorsoFraction)
+          .clamp(0.0, 1.0);
     }
     final dispConf = (sh.confidence + hp.confidence) / 2;
 

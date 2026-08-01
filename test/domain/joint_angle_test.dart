@@ -33,7 +33,10 @@ void main() {
       final marks = List.generate(Lm.count, (i) => lm(0.5, 0.5, 0.9));
       marks[Lm.leftKnee] = lm(0.5, 0.5, 0.2);
       final frame = PoseFrame(landmarks: marks, timestampMs: 0);
-      expect(frame.minConfidence({Lm.leftHip, Lm.leftKnee}), closeTo(0.2, 1e-9));
+      expect(
+        frame.minConfidence({Lm.leftHip, Lm.leftKnee}),
+        closeTo(0.2, 1e-9),
+      );
     });
   });
 }

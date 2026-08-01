@@ -31,8 +31,20 @@ class SideLock {
     return (l - r).abs();
   }
 
-  static const _leftChain = [Lm.leftShoulder, Lm.leftElbow, Lm.leftWrist, Lm.leftHip, Lm.leftKnee];
-  static const _rightChain = [Lm.rightShoulder, Lm.rightElbow, Lm.rightWrist, Lm.rightHip, Lm.rightKnee];
+  static const _leftChain = [
+    Lm.leftShoulder,
+    Lm.leftElbow,
+    Lm.leftWrist,
+    Lm.leftHip,
+    Lm.leftKnee,
+  ];
+  static const _rightChain = [
+    Lm.rightShoulder,
+    Lm.rightElbow,
+    Lm.rightWrist,
+    Lm.rightHip,
+    Lm.rightKnee,
+  ];
 
   /// Feed a calibration frame. Call repeatedly during CALIBRATING.
   void observe(PoseFrame frame) {
@@ -64,7 +76,8 @@ class SideLock {
     _locked = null;
   }
 
-  int shoulder(BodySide s) => s == BodySide.left ? Lm.leftShoulder : Lm.rightShoulder;
+  int shoulder(BodySide s) =>
+      s == BodySide.left ? Lm.leftShoulder : Lm.rightShoulder;
   int elbow(BodySide s) => s == BodySide.left ? Lm.leftElbow : Lm.rightElbow;
   int wrist(BodySide s) => s == BodySide.left ? Lm.leftWrist : Lm.rightWrist;
   int hip(BodySide s) => s == BodySide.left ? Lm.leftHip : Lm.rightHip;

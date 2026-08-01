@@ -5,23 +5,38 @@ import 'package:reveille/domain/rep/exercise_profile.dart';
 import 'package:reveille/domain/rep/joint_angle.dart';
 import 'package:reveille/domain/rep/rep_state_machine.dart';
 
-/// Builds a frame whose knee angle is [kneeAngle] degrees, by placing the hip,
-/// knee and ankle on a synthetic two-bone chain. Everything else sits at a
-/// neutral position with full confidence.
+/// Builds a frame whose hip–knee–ankle angle is exactly [kneeAngle] degrees, by
+/// placing the hip, knee and ankle on a synthetic two-bone chain. Everything
+/// else sits at a neutral position.
+///
+/// Geometry, because the seeded version of this helper got it backwards and the
+/// resulting failures looked like counter bugs rather than fixture bugs:
+///
+/// Landmark coordinates are normalised image coordinates, so **y grows
+/// downward**. The knee sits at the origin and the ankle hangs straight below it
+/// at `(0, +0.1)`. For the angle at the knee to come out as `kneeAngle`, the hip
+/// must sit at `knee + 0.1 * (sin θ, cos θ)`:
+///
+///   θ = 180  →  hip at (0, -0.1), directly above the knee — standing upright
+///   θ =  90  →  hip level with the knee, offset horizontally — parallel squat
+///   θ =  10  →  hip almost on top of the ankle — a fold no human makes
+///
+/// The seed used `-cos θ` for the y term, which produced `180 - θ` and put the
+/// hip *below* the knee in every frame. `squatFrame(170)` therefore described a
+/// 10° knee bend rather than someone standing up.
 PoseFrame squatFrame(double kneeAngle, int t, {double confidence = 1.0}) {
   final marks = List.generate(
     Lm.count,
     (_) => Landmark(x: 0.5, y: 0.5, confidence: confidence),
   );
 
-  // Knee at origin, ankle straight below, hip rotated by the desired angle.
   const kneeX = 0.5;
   const kneeY = 0.5;
-  final rad = kneeAngle * 3.141592653589793 / 180.0;
+  final rad = kneeAngle * math.pi / 180.0;
 
   final hip = Landmark(
-    x: kneeX + 0.1 * _sin(rad),
-    y: kneeY - 0.1 * _cos(rad),
+    x: kneeX + 0.1 * math.sin(rad),
+    y: kneeY + 0.1 * math.cos(rad),
     confidence: confidence,
   );
   const ankle = Landmark(x: kneeX, y: kneeY + 0.1, confidence: 1.0);
@@ -40,10 +55,32 @@ PoseFrame squatFrame(double kneeAngle, int t, {double confidence = 1.0}) {
   return PoseFrame(landmarks: marks, timestampMs: t);
 }
 
-double _sin(double r) => math.sin(r);
-double _cos(double r) => math.cos(r);
-
 void main() {
+  // The fixture builder is itself a piece of logic, and when it was wrong every
+  // downstream failure pointed at the counter instead of at the fixture. These
+  // assertions keep that misdirection from happening twice.
+  group('squatFrame fixture', () {
+    test('produces the knee angle it was asked for', () {
+      for (final requested in <double>[170, 160, 130, 100, 90, 60]) {
+        final f = squatFrame(requested, 0);
+        expect(
+          angleAt(f[Lm.leftHip], f[Lm.leftKnee], f[Lm.leftAnkle]),
+          closeTo(requested, 0.01),
+          reason: 'squatFrame($requested) must describe a $requested° knee',
+        );
+      }
+    });
+
+    test('places the hip above the knee when standing', () {
+      final standing = squatFrame(170, 0);
+      expect(
+        standing[Lm.leftHip].y,
+        lessThan(standing[Lm.leftKnee].y),
+        reason: 'y grows downward, so a standing hip has the smaller y',
+      );
+    });
+  });
+
   late RepStateMachine sm;
 
   setUp(() {

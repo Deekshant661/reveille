@@ -13,11 +13,11 @@ class ReveilleApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Reveille',
-        debugShowCheckedModeBanner: false,
-        theme: buildReveilleTheme(),
-        home: const _Placeholder(),
-      );
+    title: 'Reveille',
+    debugShowCheckedModeBanner: false,
+    theme: buildReveilleTheme(),
+    home: const _Placeholder(),
+  );
 }
 
 class _Placeholder extends StatelessWidget {
@@ -25,7 +25,7 @@ class _Placeholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-        color: ReveilleColors.of(context).ink,
-        child: const SizedBox.expand(),
-      );
+    color: ReveilleColors.of(context).ink,
+    child: const SizedBox.expand(),
+  );
 }
