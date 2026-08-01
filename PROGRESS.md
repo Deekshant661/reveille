@@ -58,45 +58,38 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 This is **not** the Phase 5 handover. The build did not reach Phase 5.
 
-**Complete and verified:** Phase S (S-1 – S-3), Phase 0 (P0-1 – P0-13 plus the
-P0-8b golden), and **P1-1 through P1-11**. `bash tool/verify.sh` is green end to
-end: 333 Dart tests, 33 Kotlin tests, zero analyzer issues at
+**Complete and verified:** Phase S, all of Phase 0, **all of Phase 1
+(P1-1 – P1-17)**, and **P2-1 and P2-2**. `bash tool/verify.sh` is green:
+440 Dart tests, 33 Kotlin tests, zero analyzer issues at
 `--fatal-warnings --fatal-infos`, format, token lint, copy lint and privacy
-checks all passing. Debug and release APKs both build.
+checks all passing. Debug and release APKs build.
 
-**Not started:** P1-12 (permission wizard) through P1-17, all of Phase 2 (the
-mission engine, the Kotlin rep-engine port, the pushup work), all of Phase 3
-(iOS), all of Phase 4 (launch prep). **Resume at P1-12.**
+**Resume at P2-3** (rep state machine — the task wants ≥25 table-driven cases;
+the seed has 9). Then P2-4 onward. All of Phase 3 (iOS) and Phase 4 remain.
 
-**Why it stopped:** the agent session ran out of working context, not a
-technical blocker. Every task was committed only after its verification passed.
+**Why it stopped:** the session ran out of working context, not a technical
+blocker. Every task was committed only after its verification passed.
 
-**Nothing is left partial.** P1-8's Flutter half landed with P1-10, and both
-seed correctness bugs from S-3 are fixed.
+**Two things that need a human eye, both logged in `DECISIONS.md`:**
+1. **The `rust` colour changed** from `#C4573F` to `#D17D6A` in P1-16. The
+   original failed the design system's own 4.5:1 contrast floor on all three
+   surfaces and is used only as text. Defensible on the spec's own terms, but
+   it is a visible change to a founder-specified colour.
+2. `docs/05_NATIVE_CONTRACTS.md` gained a ninth `schedule` argument
+   (`repeatDays`) in P1-7. The doc is now up to date; **P3-3's Swift bridge
+   must carry the field** or iOS ships the alarm-loss bug Android just fixed.
 
-**Things a resuming engineer needs to know:**
-1. **Widget tests use `FakeAlarmRepository`, not Drift** — see
-   `test/support/app_harness.dart`. Drift schedules a zero-duration cleanup
-   timer when its last stream subscriber goes away; `testWidgets` runs inside a
-   FakeAsync zone that never advances it, so tests either fail with "a Timer is
-   still pending" or hang for ten minutes awaiting `close()`. Pumping, pumping
-   with a duration, and `runAsync` were all tried. The Drift layer is covered
-   properly at `test/data/`.
-2. **Widget tests on long screens need `surfaceSize`.** The default 800×600
-   leaves anything below the fold unrendered, so a tap finds nothing and it
-   looks like a missing widget rather than a small viewport.
-3. `DECISIONS.md` — 14 entries. The ML Kit network-permission find (P0-13) and
-   the P1-7 contract extension are the two that change what you can assume.
-4. `docs/05_NATIVE_CONTRACTS.md` is now **up to date** — `repeatDays` is
-   documented, and P3-3's Swift bridge must carry it.
-| P1-12 | DONE | `lib/platform/permissions_channel.dart`, `lib/ui/screens/onboarding/{permission_step,permission_wizard}.dart`, `lib/l10n/strings.dart`, `test/ui/permission_wizard_test.dart` | Six sequential screens in the documented order, each stating its purpose **and what declining costs** rather than implying everything is mandatory. Camera alone is `isRequired` and has no skip — skipping it yields an alarm that cannot be silenced — and it carries the privacy promise, because that is the permission a user is right to question and the decision point is the only moment the promise matters. OEM step resolves `Build.MANUFACTURER` to a profile; 40 tests including one per vendor asserting non-generic copy that names the actual setting. Writing the tests found two real defects: the notifications body duplicated its own consequence line, and pressing Continue on an already-granted permission re-requested it. |
-| P1-13 | DONE | `lib/ui/screens/onboarding/test_alarm_step.dart`, `lib/ui/theme/motion.dart`, `test/ui/test_alarm_step_test.dart` | Schedules a real alarm 60s out through the real channel, three reps not twenty. **Onboarding is not marked complete until the ring flow is completed** — scheduling is not proof, and there is no skip control at any phase, asserted by tests. Reserved id 99000 so it cannot collide with a user alarm's PendingIntent request code. A denied exact alarm is explained with a retry rather than swallowed. 14 tests with a faked clock, so the scheduled instant is asserted exactly rather than "roughly a minute". |
-| P1-14 | DONE | `tool/check_privacy.sh`, `test/tool/check_privacy_test.dart` | Script upgraded: now scans **`pubspec.lock`**, not just `pubspec.yaml`, because a transitive analytics SDK is how these actually arrive and a direct-dependency check cannot see one; `Socket`/`WebSocket` matched independently of the import line. P1-14 asks for both halves to be run for real — done, and made permanent: 7 tests temporarily mutate the real manifest, lockfile and `lib/`, run the real script, assert it fails, restore, and assert it passes again. A final test asserts via `git status` that the tree was left exactly as found, since these tests write to real files. |
-| P1-15 | DONE | `lib/ui/screens/settings/settings_screen.dart`, `lib/ui/screens/stats/stats_screen.dart`, `lib/l10n/strings.dart`, `test/ui/settings_stats_test.dart`, `test/tool/check_privacy_test.dart` | Settings: defaults, abort-hold duration, plain-language privacy statement, **no theme toggle** — its absence is asserted so nobody adds one by reflex. The abort hold can be lengthened but not taken below the floor. Stats: streak, completion rate, session list with aborts shown in `rust` rather than hidden, since a streak view that omitted them would be flattering rather than honest. 17 tests. Also fixed a flaw in the P1-14 privacy test: it asserted all of `lib/` was git-clean, which conflated "the test cleaned up" with "the developer has no work in progress" and failed for the wrong reason. Now scoped to the paths it actually touches. |
-| P1-16 | DONE | `test/ui/accessibility_test.dart`, `lib/ui/theme/colors.dart`, `docs/03_DESIGN_SYSTEM.md`, `test/ui/theme_test.dart` | 20 tests: every screen pumped at 200% text scale, icon-only controls asserted labelled, contrast computed programmatically for every text token against every surface. **Found a real failure — `rust` cleared only 4.29/3.70/3.18 against the 4.5:1 floor**, and it is used only as text. Lightened to `#D17D6A` (6.14/5.31/4.56) preserving hue, per the design system's own "lighten the token, don't lower the bar" rule; spec table updated to match. Logged in `DECISIONS.md` for Phase 5 review since it changes a founder-specified colour. The contrast function has its own calibration test, so a broken formula cannot pass everything. |
-| P1-17 | DONE | `docs/TEST_PLAN_ALARM.md` | **Written, not executed** — Phase 5 owns running it. 15 numbered scenarios against the 8 required, with a results table. Covers the required grid plus the Samsung three-day sleeping-apps window, DST in both directions including a wall-clock time that does not exist, DND/silent, and a regression scenario for the P1-7 repeat-loss bug. Notes that scenario 5 (force-stop) is *expected* to miss because Android cancels alarms for force-stopped apps — what is actually being tested there is that reconciliation repairs it on next launch. Tells the human how to tell our bug from OEM behaviour, since the two need different responses. |
-| P2-1 | DONE (seed) | `lib/domain/rep/joint_angle.dart` | Already complete from the seed and verified in S-2: `angleAt`, `distance`, `midpoint`, right angle = 90 ± 0.01, degenerate inputs returning null rather than NaN. No change needed. |
-| P2-2 | DONE | `lib/domain/rep/{exercise_profile,signal_fusion,rep_state_machine}.dart`, `test/domain/tuning_constants_test.dart` | Closed S-3 review item 4. All five profiles were already sound; what was missing was that thresholds had leaked out of the single tuning block. Added a **test that scans the rep engine for stray float literals** rather than trusting the doc comment — it immediately found a third escapee the review had missed, a `0.05` no-person confidence ceiling in `rep_state_machine.dart`. All three now live in `exercise_profile.dart`. Plus invariant tests: hysteresis ≥10° (a 1–2° gap would let detector noise double-count), `minRepMs` in 300–1500ms, fusion weights summing to 1, knee pushups not requiring ankles. |
+**Testing gotchas that cost real time — do not rediscover these:**
+- **Widget tests use `FakeAlarmRepository`, not Drift** (`test/support/app_harness.dart`).
+  Drift schedules a zero-duration cleanup timer when its last stream subscriber
+  goes away; `testWidgets` runs in a FakeAsync zone that never advances it, so
+  tests either fail with "a Timer is still pending" or hang for ten minutes on
+  `close()`. Pumping, pumping with a duration, and `runAsync` were all tried.
+- **Long screens need an explicit `surfaceSize`.** The default 800×600 leaves
+  anything below the fold unrendered, so a tap finds nothing and it reads as a
+  missing widget rather than a small viewport.
+- **`find.bySemanticsLabel` failing to disambiguate usually means a real
+  accessibility bug**, not a test problem. It caught two in P1-11.
 
 ## DEFERRED WORK — pick up when Phase 2 is done
 
