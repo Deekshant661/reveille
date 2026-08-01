@@ -56,42 +56,42 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 ## WHERE THIS STOPPED — read this first
 
-This is **not** the Phase 5 handover. The build did not reach Phase 5.
+This is **not** the Phase 5 handover.
 
-**Complete and verified:** Phase S, all of Phase 0, **all of Phase 1
-(P1-1 – P1-17)**, and **P2-1 and P2-2**. `bash tool/verify.sh` is green:
-440 Dart tests, 33 Kotlin tests, zero analyzer issues at
-`--fatal-warnings --fatal-infos`, format, token lint, copy lint and privacy
-checks all passing. Debug and release APKs build.
+**Complete and verified:** Phase S, all of Phase 0, all of Phase 1, and
+**P2-1 – P2-4**. `bash tool/verify.sh` green: 500 Dart tests, 33 Kotlin, zero
+analyzer issues at `--fatal-warnings --fatal-infos`, format, token lint, copy
+lint and privacy checks passing. Debug and release APKs build.
 
-**Resume at P2-3** (rep state machine — the task wants ≥25 table-driven cases;
-the seed has 9). Then P2-4 onward. All of Phase 3 (iOS) and Phase 4 remain.
+**Resume at P2-5** (the shared `rep_parity.json` fixture). Then P2-6 onward.
+All of Phase 3 (iOS) and Phase 4 remain.
 
-**Why it stopped:** the session ran out of working context, not a technical
-blocker. Every task was committed only after its verification passed.
+**Why it stopped:** the session ran out of working context, not a blocker.
 
-**Two things that need a human eye, both logged in `DECISIONS.md`:**
-1. **The `rust` colour changed** from `#C4573F` to `#D17D6A` in P1-16. The
-   original failed the design system's own 4.5:1 contrast floor on all three
-   surfaces and is used only as text. Defensible on the spec's own terms, but
-   it is a visible change to a founder-specified colour.
-2. `docs/05_NATIVE_CONTRACTS.md` gained a ninth `schedule` argument
-   (`repeatDays`) in P1-7. The doc is now up to date; **P3-3's Swift bridge
-   must carry the field** or iOS ships the alarm-loss bug Android just fixed.
+**Needs a human eye — both in `DECISIONS.md`:**
+1. **The `rust` colour changed** `#C4573F` → `#D17D6A` (P1-16). The original
+   failed the design system's own 4.5:1 floor on all three surfaces and is used
+   only as text. Defensible on the spec's terms, but it is a founder-specified
+   colour.
+2. **P3-3's Swift bridge must carry `repeatDays`** or iOS ships the alarm-loss
+   bug Android fixed in P1-7. The contract doc is up to date.
 
-**Testing gotchas that cost real time — do not rediscover these:**
+**Bugs the tests found that shipped code would have hidden** — worth knowing the
+pattern holds: `not_deep_enough` (P2-3) and `arms_not_up`/`feet_not_apart`
+(P2-4) were all defined hint keys with copy that **nothing could ever emit**. If
+you add a hint key, add it to `Hint.all` — `strings_test.dart` now fails the
+build if the engine's key set and the copy map diverge in either direction.
+
+**Testing gotchas — do not rediscover these:**
 - **Widget tests use `FakeAlarmRepository`, not Drift** (`test/support/app_harness.dart`).
-  Drift schedules a zero-duration cleanup timer when its last stream subscriber
-  goes away; `testWidgets` runs in a FakeAsync zone that never advances it, so
-  tests either fail with "a Timer is still pending" or hang for ten minutes on
-  `close()`. Pumping, pumping with a duration, and `runAsync` were all tried.
+  Drift's cleanup timer never advances inside `testWidgets`' FakeAsync zone, so
+  tests fail with "a Timer is still pending" or hang for ten minutes on
+  `close()`. Pumping, pumping with a duration and `runAsync` were all tried.
 - **Long screens need an explicit `surfaceSize`.** The default 800×600 leaves
-  anything below the fold unrendered, so a tap finds nothing and it reads as a
-  missing widget rather than a small viewport.
-- **`find.bySemanticsLabel` failing to disambiguate usually means a real
+  content below the fold unrendered; a tap then finds nothing and it reads as a
+  missing widget.
+- **`find.bySemanticsLabel` failing to disambiguate is usually a real
   accessibility bug**, not a test problem. It caught two in P1-11.
-| P2-3 | DONE | `lib/domain/rep/{rep_state_machine,exercise_profile}.dart`, `test/domain/rep_table_test.dart` | **26 table-driven cases** against the 25 required, plus phase-transition and remaining-count tests — 33 in the file. Covers every case the task names and boundary pairs either side of each gate (exactly-at vs one-under minRepMs, one degree either side of the depth gate, confidence exactly at vs just below the floor). **Found and fixed a real product bug: `not_deep_enough` was a defined hint key that nothing ever emitted**, so a user doing half-reps got no feedback at all — the counter just silently refused. Writing the tests then found a second bug in that fix: after a tracking dropout the machine said "go lower" to someone who may well have been deep enough, which is the opposite of the actual problem. |
-| P2-4 | DONE | `lib/domain/rep/form_validator.dart`, `lib/domain/rep/rep_state_machine.dart`, `lib/domain/rep/exercise_profile.dart`, `test/domain/form_validator_test.dart`, `test/l10n/strings_test.dart` | Secondary-joint checks split out so depth and form tune independently — they move on different evidence, and sharing a function meant a Phase 5 change to one risked the other. 26 tests: pass case and each failure mode per exercise, boundary-exact tolerances, degenerate landmarks reporting *unknown* rather than a pass. **Found two more contract keys nothing could emit** — `arms_not_up` and `feet_not_apart` were in the hint list with copy but absent from the `Hint` class. Added those plus the three P2-18 placement keys, and a `Hint.all` list the strings test now checks both ways, so a key with no copy or copy for a key nothing emits fails the build. |
 
 ## DEFERRED WORK — pick up when Phase 2 is done
 
