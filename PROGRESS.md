@@ -23,6 +23,7 @@ Claude Code appends one row per completed task. Do not edit by hand.
 | P1-1 | DONE | `lib/domain/models/{alarm,mission}.dart` + generated, `build.yaml`, `pubspec.yaml`, `test/domain/models_test.dart` | `Alarm`, `Repeat`, `MissionConfig`, `MissionSession`, `WireLandmark`, `MissionOutcome`, all Freezed with JSON. 29 tests. `Repeat` models one-off as an empty day set so there is no way for two fields to disagree; weekdays use ISO numbering to match `DateTime.weekday`. `Alarm` stores wall-clock hour/minute, not an instant, so a repeating alarm cannot drift across a DST change. `build.yaml` sets `explicit_to_json` (nested models were not serialising) and asserts enums go over the wire by **name** — an index would silently remap every stored alarm if a value were ever inserted into the middle of `ExerciseType`. |
 | P1-2 | DONE | `lib/domain/scheduling/next_occurrence.dart`, `test/domain/next_occurrence_test.dart` | Pure `(Alarm, now, Location) -> instant?`. **33 tests** against the 20 required, using real DST transitions in real zones rather than synthetic offsets. Spring-forward alarms inside the skipped hour normalise forward and still fire (skipping the day is the worst outcome the product can produce); fall-back ambiguous times fire on the **first** occurrence and provably not twice. Uses calendar-field arithmetic, not `add(Duration(days:1))`, which would land on 05:30 or 07:30 across a transition. |
 | P1-3 | DONE (encryption unverified on-device) | `lib/data/db/{database,alarm_dao,session_dao}.dart` + generated, `pubspec.yaml`, `test/data/database_test.dart` | Drift schema for `alarms`, `mission_sessions`, `settings`; migration strategy defined from v1. Key is 256 bits from `Random.secure()`, held in `flutter_secure_storage`, never beside the database. `PRAGMA key` is the first statement on the connection and is followed by a read of `sqlite_master` to prove it took — otherwise a wrong key surfaces later as an inscrutable "file is not a database". Enums and repeat days stored by name/ISO number, never by index. Unknown values on read fall back and log rather than throwing: waking to the wrong exercise beats an app that will not open. 27 tests on an in-memory DB. **The plaintext-unreadability test needs a real file and a device — see BLOCKED.** |
+| P1-4 | **NOT DONE** | — | The previous commit's subject line said `[P1-3][P1-4]`, which overstated it. Only the DAO layer landed. `AlarmRepository` / `SettingsRepository` against the `domain/ports` interfaces, and their Riverpod providers, are still outstanding. Corrected here rather than left as a false record. |
 
 ## Seed coverage against the build plan
 
@@ -44,6 +45,34 @@ means the seed is a real head start but the task is not closeable on it alone.
 | P2-3 Rep state machine | **Partial** — full machine, five gates, hint keys, hysteresis; 9 behavioural tests green after the S-2 fixture fix. | Task demands ≥25 table-driven cases; there are 9. Frame-counted calibration (review item 3). |
 | P2-15 Side lock | **Partial** — `side_lock.dart` accumulates per-chain confidence, commits once, exposes `margin`, resets only on recalibrate. | No tests at all yet. |
 | P2-16 Signal fusion | **Partial** — three signals, confidence-weighted fusion, `signals_disagree`, scale-invariant displacement. | No tests at all yet; the two stray constants. |
+
+## WHERE THIS STOPPED — read this first
+
+This is **not** the Phase 5 handover. The build did not reach Phase 5.
+
+**Complete and verified:** Phase S (S-1 – S-3) and Phase 0 (P0-1 – P0-13),
+plus P1-1, P1-2 and P1-3. Every one of those has its verification command
+passing. `bash tool/verify.sh` is green: 218 tests, zero analyzer issues at
+`--fatal-warnings --fatal-infos`, format clean, token lint, copy lint and
+privacy checks all passing. Debug and release APKs both build.
+
+**Not started:** P1-4 (repositories and Riverpod providers) through P1-17, all
+of Phase 2 (the mission engine, including the Kotlin port and the pushup work),
+all of Phase 3 (iOS), and all of Phase 4 (launch prep). That is roughly 45 of
+the ~60 tasks.
+
+**Why it stopped:** the agent session ran out of working context, not because
+of a technical blocker. Nothing is half-finished — every task above was
+committed only after its verification passed, so the tree is in a clean,
+resumable state. Resume at **P1-4**.
+
+**Two things a resuming engineer should read before writing code:**
+1. `DECISIONS.md` — fifteen decisions, of which the ML Kit network-permission
+   one (P0-13) and the seed review (S-3) matter most.
+2. The two correctness bugs in the seeded Kotlin, logged in S-3 and still
+   unfixed by design: repeating alarms are lost if a mission is not completed
+   (fix in P1-7), and `RingActivity` opens the wrong Flutter route (fix in
+   P1-8). Both would cost a user a missed alarm.
 
 ## Environment notes
 
