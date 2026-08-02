@@ -97,6 +97,32 @@ class ExerciseProfile {
           (elbowWeight + displacementWeight - 1.0).abs() < 1e-9);
 
   static ExerciseProfile of(ExerciseType type) => _profiles[type]!;
+
+  /// The same profile with a different range of motion.
+  ///
+  /// Only the two thresholds move. Personal calibration (P2-20) is about one
+  /// person's range, not about how well their phone can see them, so the
+  /// confidence floor, the required landmarks and the timing gates are
+  /// deliberately not parameters here — widening this method is how a
+  /// per-user setting would quietly become a way to disable the form checks.
+  ExerciseProfile copyWithThresholds({
+    required double downThreshold,
+    required double upThreshold,
+  }) => ExerciseProfile(
+    type: type,
+    downThreshold: downThreshold,
+    upThreshold: upThreshold,
+    minRepMs: minRepMs,
+    maxRepMs: maxRepMs,
+    confidenceFloor: confidenceFloor,
+    requiredLandmarks: requiredLandmarks,
+    formJointTolerance: formJointTolerance,
+    primaryJoints: primaryJoints,
+    requiresSideLock: requiresSideLock,
+    usesSignalFusion: usesSignalFusion,
+    elbowWeight: elbowWeight,
+    displacementWeight: displacementWeight,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -169,6 +195,30 @@ const proneMinHeightFraction = 0.12;
 /// is long and the shoulders nearly coincide; seen head-on the torso projects
 /// to almost nothing while the shoulders are at their widest.
 const proneMinTorsoToShoulderRatio = 0.8;
+
+/// P2-20 personal calibration.
+///
+/// Robust extremes rather than the outright minimum and maximum: one bad frame
+/// at the moment of deepest flexion — a mis-detected wrist, a hand crossing the
+/// elbow — would otherwise set a user's threshold permanently.
+const calibrationPercentile = 0.1;
+
+/// Narrowest derived range, as a multiple of the profile's own. Below it the
+/// samples were noise rather than motion, and storing them would leave the user
+/// with an exercise they can never complete — the failure that matters, because
+/// the alarm is ringing while they try.
+const calibrationMinRangeMultiple = 0.4;
+
+/// Widest derived range, same reasoning in the other direction.
+const calibrationMaxRangeMultiple = 2.0;
+
+/// A rep must move the joint at least this far for the recording to be a
+/// recording of anything.
+const calibrationMinRangeDegrees = 25.0;
+
+/// How far inside the observed extremes the derived thresholds sit. Without it
+/// the user must match their single best rep exactly, every rep, forever.
+const calibrationMarginDegrees = 5.0;
 
 const pushupFullDisplacementTorsoFraction = 0.45;
 

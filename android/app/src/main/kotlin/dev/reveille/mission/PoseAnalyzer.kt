@@ -242,9 +242,14 @@ data class MissionEventPayload(
         put("confidence", confidence)
         put("hint", hint)
         put("landmarks", landmarks?.toList())
+        // Ships in release, unlike the rest of the block below. P2-20's
+        // per-user calibration derives a person's range of motion from this
+        // number, and that is a real feature rather than an instrument — a
+        // release build that omitted it would offer a setup flow that silently
+        // never worked.
+        put("angle", angle)
         if (includeDebugFields) {
             put("fps", fps)
-            put("angle", angle)
             put("depth", depth)
             put("gates", gates)
             put("landmarkConfidence", landmarkConfidence)

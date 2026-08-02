@@ -44,10 +44,16 @@ class MissionEvent {
   final List<double> landmarks;
 
   /// Debug-only, for the P2-13 tuning HUD. Absent from release payloads —
-  /// native drops the whole block at the channel boundary.
+  /// native drops the block at the channel boundary. [angle] is the exception;
+  /// see below.
   final double? fps;
 
   /// Primary joint angle in degrees: knee for squats, elbow for pushups.
+  ///
+  /// The one field in this block that **ships in release**. P2-20 derives a
+  /// user's personal range of motion from it, so it is a feature input rather
+  /// than an instrument — dropping it would give release builds a calibration
+  /// flow that silently never worked.
   final double? angle;
 
   /// 0..1, where 1.0 is full depth.

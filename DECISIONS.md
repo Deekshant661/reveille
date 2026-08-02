@@ -623,3 +623,47 @@ orderings are pinned by tests.
 Ported to Kotlin in the same commit; parity fixture passed unchanged.
 
 Reversible: yes.
+
+## 2026-08-02 — P2-20 — `angle` moved out of the debug block and into the release payload
+Options considered:
+- Leave `angle` debug-only and derive the range of motion from `depth`, which
+  already ships.
+- Ship `angle` in release.
+
+Chose: ship it. Depth is normalised *against the very thresholds calibration is
+trying to replace* — it clamps to 0..1 at the current down/up gates — so a user
+whose range falls short of the global threshold would record a depth trace that
+never leaves 0, and calibration could not distinguish them from someone standing
+still. That is precisely the user the feature exists for, so deriving from depth
+would make the flow fail for its own target case and succeed for everyone who
+did not need it.
+
+`angle` is therefore a **feature input**, not an instrument, and P2-13's debug
+block is not the right home for it. `docs/05_NATIVE_CONTRACTS.md` now lists it
+among the always-sent fields with that reason attached, and
+`MissionEventPayloadTest` asserts a release payload still carries it — so the
+Swift port in Phase 3 cannot quietly drop it and ship a setup flow that silently
+never works.
+
+Reversible: yes.
+
+## 2026-08-02 — P2-20 — A rejected calibration writes nothing and says why
+Options considered:
+- Fall back to the global constants silently when a recording is unusable.
+- Return a typed rejection and store nothing.
+
+Chose: the second. A silent fallback is indistinguishable from success from the
+user's side — they finish the flow, see no error, and believe they are
+calibrated. The failure then surfaces at 6am as an app that will not count.
+`CalibrationRejection` names the three ways a recording can be unusable so the
+setup screen can say which one happened and let them retry.
+
+The corollary matters as much: a failed retry must not overwrite an earlier good
+result, or someone recalibrating badly silently loses the calibration that
+worked. Pinned by a test.
+
+Bounds are checked as a *multiple of the profile's own range* rather than as
+absolute degrees, so the same rule works for a 55° pushup band and a 90° squat
+band without a second constant per exercise.
+
+Reversible: yes.

@@ -36,7 +36,7 @@ class MissionEventPayloadTest {
     )
 
     private val debugKeys = listOf(
-        "fps", "angle", "depth", "gates", "landmarkConfidence",
+        "fps", "depth", "gates", "landmarkConfidence",
         "lockedSide", "sideMargin", "signals", "displacement",
     )
 
@@ -60,6 +60,10 @@ class MissionEventPayloadTest {
         assertEquals(0.8, map["confidence"])
         // Landmarks are the skeleton overlay, which ships. Not a debug field.
         assertTrue(map.containsKey("landmarks"))
+        // And the primary angle ships too: P2-20's per-user calibration derives
+        // a range of motion from it, so a release build without it would offer
+        // a setup flow that silently never worked.
+        assertEquals(118.4, map["angle"])
     }
 
     @Test
@@ -70,7 +74,6 @@ class MissionEventPayloadTest {
             assertTrue("debug payload is missing \"$key\"", map.containsKey(key))
         }
         assertEquals(24.0, map["fps"])
-        assertEquals(118.4, map["angle"])
         assertEquals(0.62, map["depth"])
         assertEquals("left", map["lockedSide"])
         assertEquals(0.21, map["sideMargin"])

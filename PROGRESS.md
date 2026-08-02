@@ -48,6 +48,8 @@ Claude Code appends one row per completed task. Do not edit by hand.
 
 | P2-19 | DONE | `lib/data/corpus_recorder.dart`, `lib/ui/screens/debug/{corpus_screen,corpus_route}.dart`, `lib/router.dart`, `test/data/corpus_recorder_test.dart`, `test/ui/corpus_screen_test.dart` | Records landmark sequences with a manual ground-truth counter the human taps mid-set — the two numbers Phase 5 compares, kept as separate fields because merging them would destroy the only thing the corpus is for. **The image-data refusal is a whitelist, not a blocklist**: 99 finite numbers in 0..1, which no JPEG, PNG, YUV plane or base64 string can satisfy and which needs no updating when a new format appears. `CLAUDE.md` forbids writing a camera frame to disk "not to cache, not to a temp file, not 'just for debugging'", and this screen *is* the just-for-debugging, so the rule is enforced in code rather than remembered. 35 tests, including a blunt one that greps the written bytes for `image`/`jpeg`/`yuv`/`pixel` so it survives someone adding a field without reading the file. Route registered behind the compile-time `!kReleaseMode`, asserted from the router source; recordings go to the app's private documents directory, not the cache the OS can clear and not external storage other apps can read. |
 
+| P2-20 | DONE | `lib/domain/rep/{personal_calibration,exercise_profile}.dart`, `lib/domain/ports/calibration_repository.dart`, `lib/data/{calibration_controller,repositories/calibration_repository_impl}.dart`, `lib/platform/mission_channel.dart`, `android/.../mission/PoseAnalyzer.kt`, `docs/05_NATIVE_CONTRACTS.md`, plus four test files | Derives a user's `downThreshold`/`upThreshold` from three recorded reps, stored per exercise, falling back to the global constants when skipped. Derivation is pure and separate from storage. **Robust percentiles rather than min/max**, so one mis-detected wrist at peak flexion cannot become someone's permanent threshold, and a margin inside the observed extremes so they need not match their single best rep forever. Bounds are checked as a multiple of the *profile's own* range, which works for a 55° pushup band and a 90° squat band with no second constant. A rejected recording **writes nothing and names the reason** — a silent fallback is indistinguishable from success until 6am — and a failed retry cannot overwrite an earlier good result. **Found and fixed a design trap**: `angle` was debug-only, and depth normalises against the very thresholds being replaced, so deriving from depth would have failed for exactly the limited-mobility user the feature exists for while working for everyone who did not need it. `angle` now ships in release, documented in the contract, with a JVM test so the Swift port cannot drop it. 54 tests, including one that walks the limited-mobility case end to end. My own tuning lint caught the five new constants living outside the block; they moved. |
+
 ## Seed coverage against the build plan
 
 What the seeded code already delivers, and what each task still owes. "Partial"
@@ -71,13 +73,13 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 ## STOPPING POINT
 
-**Resume at P2-20** (per-user calibration) — the last Phase 2 task. Phase 3 (iOS) and
+**Phase 2 is complete.** Resume at **P3-1** (Phase 3, iOS). Phase 3 (iOS) and
 Phase 4 remain untouched.
 
-**Green:** 771 Dart tests, 54 Kotlin, `bash tool/verify.sh` exit 0. Debug and
+**Green:** 825 Dart tests, 54 Kotlin, `bash tool/verify.sh` exit 0. Debug and
 release APKs build.
 
-**Done:** Phase S, Phase 0, Phase 1, P2-1 – P2-19 (P2-14's measurements excepted), and P2-17 (pulled forward
+**Done:** Phase S, Phase 0, Phase 1, all of Phase 2 (P2-14's three device measurements excepted), and P2-17 (pulled forward
 before the Kotlin port so the port was written once against a settled shape).
 
 **BLOCKED-DEVICE:** the camera runtime — preview surface, real FPS, CameraX

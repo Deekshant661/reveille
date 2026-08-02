@@ -128,7 +128,10 @@ event is never throttled away.
   confidence: double,  // 0..1, min confidence across required landmarks
   hint: String?,       // stable enum key, NOT display text — see below
   landmarks: List<double>?,  // flattened [x,y,confidence] * N, normalised 0..1
-  fps: double?,        // for the P2 tuning HUD only
+  angle: double?,      // primary joint angle in degrees — knee for squats,
+                       //   elbow for pushups. Ships in RELEASE: P2-20's
+                       //   per-user calibration derives a range of motion from
+                       //   it, so it is a feature input, not an instrument.
 }
 ```
 
@@ -147,7 +150,6 @@ and absent from the release payload entirely. These drive the P2-13 tuning HUD:
 
 ```
 fps: double?,               // measured over a 1s window
-angle: double?,             // primary joint angle in degrees
 depth: double?,             // 0..1, 1.0 = full depth
 gates: Map<String, bool>?,  // "tracking" "depth" "timing" "form" "agreement"
                             //   a key ABSENT means the gate does not apply in
