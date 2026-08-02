@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Mirrors of the design tokens in lib/ui/theme/colors.dart.
+
+  These exist because the launcher icon and the launch splash are drawn by
+  Android before any Dart runs, so they cannot read the Dart tokens. That makes
+  this the one place in the project where a colour is legitimately duplicated —
+  and test/docs/assets_test.dart asserts the hex values still match, so the two
+  cannot drift.
+-->
+<resources>
+    <color name="reveille_ink">#FF0B1120</color>
+    <color name="reveille_sodium">#FFFF9130</color>
+    <color name="reveille_chalk">#FFEFE9DC</color>
+</resources>

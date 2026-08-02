@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modify this file to customize your launch splash screen -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/white" />
+<!--
+  The launch splash, shown by Android between process start and Flutter's first
+  frame.
 
-    <!-- You can insert your own image assets here -->
-    <!-- <item>
-        <bitmap
-            android:gravity="center"
-            android:src="@mipmap/launch_image" />
-    </item> -->
+  It is ink, not white. The Flutter template ships white here, which on the ring
+  path means a full-brightness white flash at 6am on a dark phone, immediately
+  before a dark UI paints — the exact "flashbang at 5am" docs/03_DESIGN_SYSTEM.md
+  rules out, and the reason the app has no light theme at all. A splash that
+  fights the theme it precedes is worse than no splash.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/reveille_ink" />
 </layer-list>
