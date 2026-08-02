@@ -10,6 +10,7 @@ import 'data/providers.dart';
 import 'l10n/strings.dart';
 import 'platform/alarm_channel.dart';
 import 'ui/format.dart';
+import 'ui/screens/alarm_edit/alarm_edit_route.dart';
 import 'ui/screens/alarm_list/alarm_list_screen.dart';
 import 'ui/screens/debug/corpus_route.dart';
 import 'ui/screens/settings/privacy_policy_screen.dart';
@@ -49,8 +50,11 @@ GoRouter buildRouter({String initialLocation = Routes.alarmList}) => GoRouter(
   routes: <RouteBase>[
     GoRoute(
       path: Routes.alarmList,
-      builder: (context, state) =>
-          AlarmListScreen(onOpenSettings: () => context.push(Routes.settings)),
+      builder: (context, state) => AlarmListScreen(
+        onOpenSettings: () => context.push(Routes.settings),
+        onAddAlarm: () => context.push(Routes.alarmEdit),
+        onEditAlarm: (alarm) => context.push('${Routes.alarmEdit}/${alarm.id}'),
+      ),
     ),
     // `kReleaseMode` is a const, so this entry and everything it can reach are
     // removed from a release binary rather than merely unreachable. The corpus
@@ -62,6 +66,19 @@ GoRouter buildRouter({String initialLocation = Routes.alarmList}) => GoRouter(
         path: Routes.corpus,
         builder: (context, state) => const CorpusRoute(),
       ),
+    // `/alarm` creates; `/alarm/:id` edits. Both were missing until the P4
+    // integration test tried to add an alarm and found the button wired to
+    // nothing — the core flow of the app was unreachable.
+    GoRoute(
+      path: Routes.alarmEdit,
+      builder: (context, state) => const AlarmEditRoute(),
+    ),
+    GoRoute(
+      path: '${Routes.alarmEdit}/:id',
+      builder: (context, state) => AlarmEditRoute(
+        alarmId: int.tryParse(state.pathParameters['id'] ?? ''),
+      ),
+    ),
     GoRoute(
       path: Routes.settings,
       builder: (context, state) => const SettingsRoute(),

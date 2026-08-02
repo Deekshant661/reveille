@@ -70,6 +70,8 @@ Claude Code appends one row per completed task. Do not edit by hand.
 
 | P4-6 | DONE | `PROGRESS.md` | Final sweep. `bash tool/verify.sh` exits 0. Each claim P4-6 names was checked **independently rather than trusted to the aggregate**: analyzer reports "No issues found" under `--fatal-warnings --fatal-infos`; 885 Dart tests and 54 Kotlin green (Kotlin count read from the JUnit XML, not from BUILD SUCCESSFUL); `grep -rn "print(" lib/` returns zero; the privacy script passes all five of its stages; the token and copy lints pass; and the `INTERNET` permission is confirmed absent **from the built release APK** via `aapt2 dump permissions`, not merely from the source manifest. No analytics dependency in the lockfile. Completion summary and the `## READY FOR PHASE 5` handover written below. |
 
+| Integration test (deferred work, requested) | DONE | `integration_test/alarm_flow_test.dart`, `pubspec.yaml`, `lib/main.dart`, `lib/router.dart`, `lib/ui/screens/alarm_edit/{alarm_edit_route,alarm_edit_screen}.dart` | The test asked for once Phase 2 was done. Three cases against the **real Drift database** on a real emulator (created one: API 34 arm64, headless). **It found four real bugs in its first run, all invisible to 885 green widget tests.** (1) **The app crashed on launch** — `main.dart` called `initializeTimeZones()` but never `setLocalLocation`, so `tz.local` threw `LateInitializationError`; every widget test injects `location: tz.UTC`, so the branch the real app takes had never executed. Fixed with `flutter_timezone` (Apache-2.0, empty manifest, no network — audited before adding). (2) **`/alarm` had no route**: `onAddAlarm`/`onEditAlarm` were wired to nothing, so the app could not create or edit an alarm at all. Added `AlarmEditRoute`, which persists *then* schedules — a row the OS does not know about is an alarm that never rings — and cancels before deleting. (3) **Three horizontal overflows** on the edit screen at real phone width (~411dp); widget tests use 500dp, where they all fit. (4) The token lint then caught my own `Space.s1 / 2` fix, correctly. Not in `verify.sh`: it needs a device, and a gate that cannot run on the build machine is one people learn to skip. |
+
 ## Seed coverage against the build plan
 
 What the seeded code already delivers, and what each task still owes. "Partial"
@@ -98,7 +100,7 @@ human gate — see `## READY FOR PHASE 5` below for the artefacts to build, ever
 outstanding BLOCKED item, the decisions worth reviewing, and an honest note on
 where my confidence is lowest.
 
-**Green:** 885 Dart tests, 54 Kotlin, `bash tool/verify.sh` exit 0. Debug and
+**Green:** 885 Dart tests, 54 Kotlin, 3 integration tests (need a device), `bash tool/verify.sh` exit 0. Debug and
 release APKs build.
 
 **Done:** Phases S, 0, 1, 2 and 4 in full (P2-14's three device measurements

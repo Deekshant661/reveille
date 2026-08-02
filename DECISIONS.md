@@ -849,3 +849,56 @@ key**, so the failure mode is a rejected upload rather than a bad release. The
 build also prints a warning naming exactly what happened.
 
 Reversible: yes.
+
+## 2026-08-02 — [P4 follow-up] — Added `flutter_timezone`, because `tz.local` threw on launch
+Options considered:
+- Set `tz.setLocalLocation(tz.UTC)` and accept wrong "in 7h 12m" figures.
+- Derive the zone from the device's current UTC offset, with no new dependency.
+- Add `flutter_timezone` to read the OS's IANA zone id.
+
+Chose: the dependency. `main.dart` called `tzdata.initializeTimeZones()`, which
+loads the database but does **not** choose a local zone — so `tz.local` threw
+`LateInitializationError` and **the app crashed on launch**. Nothing had ever
+run it, so nothing had caught it.
+
+UTC was rejected because the alarm list's next-occurrence figure would be wrong
+for everyone outside Britain in winter. Offset-derivation was rejected because
+offsets do not carry DST rules, and wall-clock alarms surviving a DST change is
+an explicit P1-1 requirement with tests behind it.
+
+`flutter_timezone` 5.1.0: Apache-2.0, ~336 likes, empty Android manifest (no
+permissions), no network code in `lib/`. Audited before adding, per the privacy
+rules. It resolves the zone id and nothing else.
+
+The failure is caught rather than propagated: an unresolvable zone falls back to
+UTC and logs. A wrong duration on the list is cosmetic, and the alarm itself is
+scheduled natively by `AlarmManager` using the system zone regardless.
+
+Reversible: yes.
+
+## 2026-08-02 — [P4 follow-up] — Widget tests were passing an argument that hid three real bugs
+Not a decision so much as a finding worth not repeating.
+
+`AlarmListScreen` takes an optional `location`, defaulting to `tz.local`. Every
+widget test passes `location: tz.UTC` — sensibly, for determinism. The
+consequence is that **the `tz.local` branch the real app takes was never
+executed by any test**, which is how a launch crash survived a green suite.
+
+The same shape of gap produced two more, all found within an hour of the first
+integration test run:
+
+1. **`/settings` had no route.** `onOpenSettings` was wired to nothing, so
+   Settings was unreachable in the running app (found in P4-2).
+2. **`/alarm` had no route.** `onAddAlarm` and `onEditAlarm` were likewise
+   wired to nothing, so **the app could not create or edit an alarm at all** —
+   the core flow, unreachable.
+3. **Three horizontal overflows** on the alarm edit screen at real phone width
+   (~411dp). Widget tests use a 500dp surface, where all three fit.
+
+The common cause: every widget test constructs a screen directly and injects
+its callbacks, so it proves the screen works and says nothing about whether the
+app wires it up. The fix is not more widget tests. It is the two things now in
+place — `pumpRouted`, which drives the **real router**, and
+`integration_test/`, which drives real SQL at real device size.
+
+Reversible: n/a.

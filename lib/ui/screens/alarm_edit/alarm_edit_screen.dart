@@ -195,17 +195,23 @@ class _TimeField extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = ReveilleColors.of(context);
 
+    // Expanded rather than intrinsic width. At 500dp — the width the widget
+    // tests use — two steppers plus a colon fit either way; at the ~411dp of a
+    // real phone they overflow by 77px. Found by running the integration test
+    // on a device, which is the only place this width is exercised.
     return Row(
       children: <Widget>[
-        _Stepper(
-          semanticLabel: AlarmEditStrings.timeLabel,
-          value: hour.toString().padLeft(2, '0'),
-          decrementLabel: AlarmEditStrings.hourDown,
-          incrementLabel: AlarmEditStrings.hourUp,
-          // Wraps rather than clamping: stepping down from 00:00 to 23:00 is
-          // what a physical dial does and saves a long scroll.
-          onDecrement: () => onChanged((hour + 23) % 24, minute),
-          onIncrement: () => onChanged((hour + 1) % 24, minute),
+        Expanded(
+          child: _Stepper(
+            semanticLabel: AlarmEditStrings.timeLabel,
+            value: hour.toString().padLeft(2, '0'),
+            decrementLabel: AlarmEditStrings.hourDown,
+            incrementLabel: AlarmEditStrings.hourUp,
+            // Wraps rather than clamping: stepping down from 00:00 to 23:00 is
+            // what a physical dial does and saves a long scroll.
+            onDecrement: () => onChanged((hour + 23) % 24, minute),
+            onIncrement: () => onChanged((hour + 1) % 24, minute),
+          ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.s2),
@@ -214,13 +220,15 @@ class _TimeField extends StatelessWidget {
             style: ReveilleType.displaySm.copyWith(color: colors.chalkMute),
           ),
         ),
-        _Stepper(
-          semanticLabel: AlarmEditStrings.timeLabel,
-          value: minute.toString().padLeft(2, '0'),
-          decrementLabel: AlarmEditStrings.minuteDown,
-          incrementLabel: AlarmEditStrings.minuteUp,
-          onDecrement: () => onChanged(hour, (minute + 55) % 60),
-          onIncrement: () => onChanged(hour, (minute + 5) % 60),
+        Expanded(
+          child: _Stepper(
+            semanticLabel: AlarmEditStrings.timeLabel,
+            value: minute.toString().padLeft(2, '0'),
+            decrementLabel: AlarmEditStrings.minuteDown,
+            incrementLabel: AlarmEditStrings.minuteUp,
+            onDecrement: () => onChanged(hour, (minute + 55) % 60),
+            onIncrement: () => onChanged(hour, (minute + 5) % 60),
+          ),
         ),
       ],
     );
@@ -241,21 +249,28 @@ class _RepeatSelector extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
+        // Each chip takes a seventh of the width rather than its intrinsic
+        // size. Seven chips at their natural width fit at the 500dp the widget
+        // tests use and overflow by 64px at the ~411dp of a real phone — and a
+        // clipped Sunday is a day the user cannot select.
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          spacing: Space.s1,
           children: <Widget>[
             for (final day in Weekday.values)
-              _DayChip(
-                label: WeekdayStrings.short[day.isoValue - 1],
-                // Spoken in full: "Mon" read aloud is worse than "Monday",
-                // and the abbreviation collides with the summary line below.
-                semanticLabel: WeekdayStrings.long[day.isoValue - 1],
-                selected: repeat.days.contains(day),
-                onTap: () {
-                  final next = Set<Weekday>.from(repeat.days);
-                  if (!next.remove(day)) next.add(day);
-                  onChanged(Repeat(days: next));
-                },
+              Expanded(
+                child: _DayChip(
+                  label: WeekdayStrings.short[day.isoValue - 1],
+                  // Spoken in full: "Mon" read aloud is worse than "Monday",
+                  // and the abbreviation collides with the summary line
+                  // below.
+                  semanticLabel: WeekdayStrings.long[day.isoValue - 1],
+                  selected: repeat.days.contains(day),
+                  onTap: () {
+                    final next = Set<Weekday>.from(repeat.days);
+                    if (!next.remove(day)) next.add(day);
+                    onChanged(Repeat(days: next));
+                  },
+                ),
               ),
           ],
         ),
@@ -436,11 +451,20 @@ class _Stepper extends StatelessWidget {
               decrementLabel ?? AlarmEditStrings.stepDown(semanticLabel),
           onPressed: onDecrement,
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Space.s3),
-          child: Text(
-            value,
-            style: ReveilleType.displaySm.copyWith(color: colors.chalk),
+        // Flexible so the value gives way before the buttons do. The two step
+        // buttons are 48dp minimum-touch targets and must never shrink — a
+        // stepper you cannot hit is worse than one whose number is tight —
+        // whereas the number itself has slack. Without this the row overflows
+        // at real phone widths.
+        Flexible(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.s3),
+            child: Text(
+              value,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: ReveilleType.displaySm.copyWith(color: colors.chalk),
+            ),
           ),
         ),
         _StepButton(

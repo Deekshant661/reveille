@@ -19,12 +19,22 @@ dependencies:
   permission_handler: ^13.0.0
   device_info_plus: ^13.2.0
   timezone: ^0.11.1
+  # Reads the OS's IANA zone id so `tz.local` can be set. Apache-2.0, no
+  # network, no Android permission — it is a one-call platform lookup.
+  # Without it `tz.local` throws LateInitializationError: initializeTimeZones()
+  # loads the database but does not choose a local zone. See main.dart.
+  flutter_timezone: ^5.1.0
   path: ^1.9.0
   freezed_annotation: ^3.1.0
   json_annotation: ^4.12.0
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  # Drives the real Drift database against real screens. Widget tests cannot:
+  # they run inside a FakeAsync zone that never advances Drift's cleanup timer.
+  # See integration_test/alarm_flow_test.dart.
+  integration_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   drift_dev: ^2.34.0
