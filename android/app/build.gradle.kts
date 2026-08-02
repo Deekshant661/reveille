@@ -1,3 +1,12 @@
+import java.util.Properties
+
+// Release signing material, if present. Gitignored — see .gitignore — so a
+// clone has no keys and falls back to debug signing.
+val keystoreProperties: Properties? =
+    rootProject.file("key.properties").takeIf { it.exists() }?.let { file ->
+        Properties().apply { file.inputStream().use { load(it) } }
+    }
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -57,11 +66,48 @@ android {
         }
     }
 
+    signingConfigs {
+        // Release signing comes from android/key.properties, which is
+        // gitignored and never committed. If it is absent — a fresh clone, or
+        // CI without the secret — the release build falls back to debug keys
+        // below rather than failing, so `flutter build apk --release` still
+        // works for size and smoke checks. An APK signed with debug keys
+        // cannot be uploaded to Play, so the fallback cannot be shipped by
+        // accident.
+        if (keystoreProperties != null) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = keystoreProperties.getProperty("storeFile")
+                    ?.let { rootProject.file(it) }
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO(P4-3): real signing config read from key.properties.
-            // Debug keys for now so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (keystoreProperties != null) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn(
+                    "key.properties not found — signing the release build " +
+                        "with DEBUG keys. Fine for a local size check; this " +
+                        "artefact cannot be uploaded to Play.",
+                )
+                signingConfigs.getByName("debug")
+            }
+
+            // R8 on. The rules in proguard-rules.pro exist because ML Kit
+            // resolves models reflectively and sqlite3 binds through FFI —
+            // both fail at runtime in release only if stripped, which is the
+            // worst failure shape available.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }
