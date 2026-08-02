@@ -39,6 +39,8 @@ Claude Code appends one row per completed task. Do not edit by hand.
 
 | P2-13 | DONE | `lib/domain/rep/diagnostics.dart`, `lib/domain/rep/{rep_state_machine,signal_provider,joint_angle}.dart`, `lib/platform/mission_channel.dart`, `lib/ui/screens/mission/{tuning_hud,mission_screen}.dart`, `android/.../mission/{RepStateMachine,PoseAnalyzer}.kt`, `docs/05_NATIVE_CONTRACTS.md`, `test/domain/diagnostics_test.dart`, `test/ui/tuning_hud_test.dart`, `test/platform/mission_channel_test.dart`, `android/app/src/test/.../MissionEventPayloadTest.kt` | The Phase 5 instrument: live FPS colour-coded against the 15 FPS floor, primary angle, depth, phase, per-gate pass/fail, a confidence bar per required landmark, and for pushups the locked side with its margin, all three fusion signals with their weights, and a displacement sparkline. The wire contract gained a documented debug block (`angle`, `depth`, `gates`, `landmarkConfidence`, `sideMargin`) which native **drops at the boundary** — the engine computes it unconditionally, because an engine that behaves differently when observed is one whose tuning does not transfer to the build that ships. Diagnostics are a snapshot of what the counter already computed, never a recomputation, so the panel cannot disagree with the count it is explaining. "Absent in release" is pinned two ways: a JVM test asserting a release payload carries none of the nine debug keys, and a source assertion that the widget's guard is still the compile-time `!kReleaseMode`. 54 new tests. Ported to Kotlin in the same commit; **parity fixture passed unchanged**. |
 
+| P2-14 | **BLOCKED-DEVICE** (policy done) | `android/.../mission/{AnalysisResolution,MissionService}.kt`, `docs/PERF_BASELINE.md`, `android/app/src/test/.../AnalysisResolutionTest.kt` | The measurement needs a phone; the *remedy* did not, and it is built and tested. `AnalysisResolution` holds the ladder (480×640 → 360×480 → 240×320) and `ResolutionGovernor` descends it only after three consecutive sub-15-FPS windows and **at most once per session** — a single slow second is a GC, and stepping repeatedly would reach the bottom rung in three seconds and leave the athlete counting against 240×320. One-way by design: climbing back up re-causes the drop and changes resolution under a user mid-set. 10 JVM tests. `docs/PERF_BASELINE.md` exists with the procedure, the exact adb commands and the remedy order, and its result cells **deliberately left empty** — the task demands real measured numbers, and a fabricated baseline turns every later regression comparison into noise. Carried to P5-5 with the camera runtime. |
+
 ## Seed coverage against the build plan
 
 What the seeded code already delivers, and what each task still owes. "Partial"
@@ -62,17 +64,19 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 ## STOPPING POINT
 
-**Resume at P2-14** (battery and performance — device-bound; expect BLOCKED-DEVICE, then P2-15 onward). Phase 3 (iOS) and
+**Resume at P2-15** (side lock tests). Then P2-16, P2-18 – P2-20. Phase 3 (iOS) and
 Phase 4 remain untouched.
 
-**Green:** 699 Dart tests, 44 Kotlin, `bash tool/verify.sh` exit 0. Debug and
+**Green:** 699 Dart tests, 54 Kotlin, `bash tool/verify.sh` exit 0. Debug and
 release APKs build.
 
 **Done:** Phase S, Phase 0, Phase 1, P2-1 – P2-13, and P2-17 (pulled forward
 before the Kotlin port so the port was written once against a settled shape).
 
 **BLOCKED-DEVICE:** the camera runtime — preview surface, real FPS, CameraX
-bind. Code is written and compiles; carried to P2-14 and P5-5.
+bind — and **P2-14's three measurements** (sustained FPS, 60s battery delta,
+ring-screen cold start). `docs/PERF_BASELINE.md` holds the procedure with its
+result cells empty on purpose. Carried to P5-5.
 
 **Two items for human review, both in `DECISIONS.md`:**
 1. `rust` changed `#C4573F` → `#D17D6A` (P1-16): the original failed the design

@@ -202,8 +202,10 @@ class MissionService : Service(), LifecycleOwner {
         const val EXTRA_REP_TARGET = "repTarget"
         const val EXTRA_CAMERA_FACING = "cameraFacing"
 
-        const val ANALYSIS_WIDTH = 480
-        const val ANALYSIS_HEIGHT = 640
+        // The top rung of the P2-14 ladder. Kept as named constants because
+        // the probe and the perf baseline doc both refer to them.
+        val ANALYSIS_WIDTH = AnalysisResolution.default.width
+        val ANALYSIS_HEIGHT = AnalysisResolution.default.height
 
         fun intent(
             context: Context,
