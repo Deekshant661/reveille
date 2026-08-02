@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,7 @@ import 'l10n/strings.dart';
 import 'platform/alarm_channel.dart';
 import 'ui/format.dart';
 import 'ui/screens/alarm_list/alarm_list_screen.dart';
+import 'ui/screens/debug/corpus_route.dart';
 import 'ui/screens/ring/ring_screen.dart';
 
 /// Route paths, in one place so the Kotlin side and the Dart side cannot drift.
@@ -25,6 +27,10 @@ abstract final class Routes {
   static const String settings = '/settings';
   static const String stats = '/stats';
   static const String onboarding = '/onboarding';
+
+  /// The P2-19 corpus recorder. Registered only in debug builds — see
+  /// [buildRouter].
+  static const String corpus = '/debug/corpus';
 
   /// The path the native ring activity boots Flutter onto.
   static String ringFor(int alarmId) => '$ring/$alarmId';
@@ -42,6 +48,16 @@ GoRouter buildRouter({String initialLocation = Routes.alarmList}) => GoRouter(
       path: Routes.alarmList,
       builder: (context, state) => const AlarmListScreen(),
     ),
+    // `kReleaseMode` is a const, so this entry and everything it can reach are
+    // removed from a release binary rather than merely unreachable. The corpus
+    // recorder writes to disk; a debug tool that can write is exactly the thing
+    // that must not ship. `test/ui/corpus_screen_test.dart` reads this file and
+    // fails if the guard goes missing.
+    if (!kReleaseMode)
+      GoRoute(
+        path: Routes.corpus,
+        builder: (context, state) => const CorpusRoute(),
+      ),
     GoRoute(
       path: '${Routes.ring}/:id',
       builder: (context, state) {

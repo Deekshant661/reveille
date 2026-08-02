@@ -46,6 +46,8 @@ Claude Code appends one row per completed task. Do not edit by hand.
 
 | P2-18 | DONE | `lib/domain/rep/{calibration,exercise_profile}.dart`, `android/.../mission/{RepStateMachine,RepEngine}.kt`, `test/domain/calibration_test.dart` | Most of this task landed with P2-10 — prone silhouette, placement card with named props, the 1.5s time-based hold, and a widget test per guidance state. What was left was a real gap: **`phone_wrong_angle` was a contract key with copy, a slot in `Hint.all` and a widget test, and nothing in either engine that could ever emit it.** The strings lint checks that every key *has* copy, not that anything *produces* it, so it would have shipped as a permanently silent hint. It now fires on a foreshortened torso — shoulder-to-hip distance under 0.8× shoulder width, which is scale-invariant and, unlike a frame-width fraction, can tell a head-on prone body from a standing one. Ordered **before** the tilt gate on purpose: a head-on torso projects to near-vertical and tilt would tell someone already in a plank to get into a plank. Six new tests including the `kneePushup` ankle exemption asserted both ways — that it reaches ready with the feet entirely absent, and that the exemption lives in the profile rather than in the evaluator. Ported to Kotlin; **parity fixture passed unchanged**. |
 
+| P2-19 | DONE | `lib/data/corpus_recorder.dart`, `lib/ui/screens/debug/{corpus_screen,corpus_route}.dart`, `lib/router.dart`, `test/data/corpus_recorder_test.dart`, `test/ui/corpus_screen_test.dart` | Records landmark sequences with a manual ground-truth counter the human taps mid-set — the two numbers Phase 5 compares, kept as separate fields because merging them would destroy the only thing the corpus is for. **The image-data refusal is a whitelist, not a blocklist**: 99 finite numbers in 0..1, which no JPEG, PNG, YUV plane or base64 string can satisfy and which needs no updating when a new format appears. `CLAUDE.md` forbids writing a camera frame to disk "not to cache, not to a temp file, not 'just for debugging'", and this screen *is* the just-for-debugging, so the rule is enforced in code rather than remembered. 35 tests, including a blunt one that greps the written bytes for `image`/`jpeg`/`yuv`/`pixel` so it survives someone adding a field without reading the file. Route registered behind the compile-time `!kReleaseMode`, asserted from the router source; recordings go to the app's private documents directory, not the cache the OS can clear and not external storage other apps can read. |
+
 ## Seed coverage against the build plan
 
 What the seeded code already delivers, and what each task still owes. "Partial"
@@ -69,13 +71,13 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 ## STOPPING POINT
 
-**Resume at P2-19** (landmark corpus recorder). Then P2-20, and Phase 2 is done. Phase 3 (iOS) and
+**Resume at P2-20** (per-user calibration) — the last Phase 2 task. Phase 3 (iOS) and
 Phase 4 remain untouched.
 
-**Green:** 736 Dart tests, 54 Kotlin, `bash tool/verify.sh` exit 0. Debug and
+**Green:** 771 Dart tests, 54 Kotlin, `bash tool/verify.sh` exit 0. Debug and
 release APKs build.
 
-**Done:** Phase S, Phase 0, Phase 1, P2-1 – P2-18 (P2-14's measurements excepted), and P2-17 (pulled forward
+**Done:** Phase S, Phase 0, Phase 1, P2-1 – P2-19 (P2-14's measurements excepted), and P2-17 (pulled forward
 before the Kotlin port so the port was written once against a settled shape).
 
 **BLOCKED-DEVICE:** the camera runtime — preview surface, real FPS, CameraX
