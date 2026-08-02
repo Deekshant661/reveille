@@ -68,6 +68,8 @@ Claude Code appends one row per completed task. Do not edit by hand.
 
 | P4-5 | DONE | `README.md`, `android/.gitignore`, `android/{gradlew,gradlew.bat,gradle/wrapper/gradle-wrapper.jar}` | README rewritten — the old one still described an uncompiled seed repo and told the reader to run `claude`. Now: build and release commands, the `key.properties` fallback, the layer diagram with the four rules that hold it together and where each is enforced, a spec index, and the honest-limitations list (OEM killers, no iOS with the AlarmKit reason, pushups unproven, **nothing has run on a physical device**, no light theme, 42.9 MB against a revised target). **P4-5's verify was taken literally — cloned the repo to a temp directory and followed the README — and it failed.** `android/.gitignore` (Flutter's template default) excludes the Gradle wrapper, so `tool/verify.sh` died at `./gradlew: No such file or directory` and a clean clone could not build Android at all. Gradle's own guidance is to commit the wrapper; it is now tracked, with the reason in the gitignore so nobody re-adds the exclusion. Re-cloned: `verify.sh` exits 0 and `flutter build apk --release --split-per-abi` succeeds with no `key.properties` present, exactly as the README claims. |
 
+| P4-6 | DONE | `PROGRESS.md` | Final sweep. `bash tool/verify.sh` exits 0. Each claim P4-6 names was checked **independently rather than trusted to the aggregate**: analyzer reports "No issues found" under `--fatal-warnings --fatal-infos`; 885 Dart tests and 54 Kotlin green (Kotlin count read from the JUnit XML, not from BUILD SUCCESSFUL); `grep -rn "print(" lib/` returns zero; the privacy script passes all five of its stages; the token and copy lints pass; and the `INTERNET` permission is confirmed absent **from the built release APK** via `aapt2 dump permissions`, not merely from the source manifest. No analytics dependency in the lockfile. Completion summary and the `## READY FOR PHASE 5` handover written below. |
+
 ## Seed coverage against the build plan
 
 What the seeded code already delivers, and what each task still owes. "Partial"
@@ -91,13 +93,16 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 ## STOPPING POINT
 
-Resume at **P4-1**.
+**Phase 4 is complete. The build is done.** Next is **Phase 5**, which is the
+human gate — see `## READY FOR PHASE 5` below for the artefacts to build, every
+outstanding BLOCKED item, the decisions worth reviewing, and an honest note on
+where my confidence is lowest.
 
-**Green:** 835 Dart tests, 54 Kotlin, `bash tool/verify.sh` exit 0. Debug and
+**Green:** 885 Dart tests, 54 Kotlin, `bash tool/verify.sh` exit 0. Debug and
 release APKs build.
 
-**Done:** Phase S, Phase 0, Phase 1, all of Phase 2 (P2-14's three device measurements excepted), and P2-17 (pulled forward
-before the Kotlin port so the port was written once against a settled shape).
+**Done:** Phases S, 0, 1, 2 and 4 in full (P2-14's three device measurements
+excepted). Phase 3 deferred — v1 is Android-only.
 
 **DEFERRED-IOS — P3-2, P3-3, P3-5, P3-6.** v1 ships Android-only. Not a
 toolchain call: AlarmKit's stop control is system-drawn and cannot be
@@ -132,7 +137,95 @@ result cells empty on purpose. Carried to P5-5.
   records hint *changes*. Regenerate with
   `dart run tool/generate_parity_fixture.dart`.
 
-## DEFERRED WORK — pick up when Phase 2 is done
+## READY FOR PHASE 5
+
+Phases S, 0, 1, 2 and 4 are complete. Phase 3 is deferred (Android-only v1).
+`bash tool/verify.sh` exits 0: **885 Dart tests, 54 Kotlin, zero analyzer
+issues.** Debug APK, release APK, split APKs and the App Bundle all build.
+
+Phase 5 is the human gate. Everything below is what you need to start it.
+
+### Build the artefacts
+
+```bash
+bash tool/verify.sh                             # must be green first
+
+flutter build apk --debug                       # for the tuning HUD
+flutter build appbundle --release               # what Play takes
+flutter build apk --release --split-per-abi     # sideloadable, per-device
+```
+
+The **debug** build is the one to test with — it carries the P2-13 tuning HUD
+and the P2-19 corpus recorder, both compiled out of release. Do the alarm
+reliability run (P5-1) on **release** as well, because R8 only runs there and a
+release-only stripping bug is exactly the class of failure that reaches a user.
+
+Release signing needs `android/key.properties` (see README). Without it the
+build falls back to debug keys and warns; fine for testing, cannot be uploaded.
+
+### Everything still outstanding
+
+**Nothing has run on a physical device.** No alarm has fired, no camera has
+opened, no rep has been counted outside a test. That is the whole of Phase 5.
+
+| Item | Status | What it needs |
+|---|---|---|
+| P0-12 / P0-13 runtime spikes | BLOCKED-TECHNICAL | A device. Both compile; neither has run. |
+| Camera runtime — preview surface, CameraX bind, real FPS | BLOCKED-DEVICE | A device. Carried to P5-5. |
+| P2-14's three measurements — sustained FPS, 60s battery delta, ring cold start | BLOCKED-DEVICE | A device. `docs/PERF_BASELINE.md` has the procedure and the exact adb commands, cells deliberately empty. **Artefact size is already filled in** — it did not need hardware. |
+| P3-2, P3-3, P3-5, P3-6 | DEFERRED-IOS | A product decision already made, plus Xcode 26+ and an Apple Developer account if it is ever reversed. |
+| Integration test over the real Drift database | Deferred, requested | See DEFERRED WORK below. Not urgent; Phase 2 is now complete, so it is unblocked. |
+| Pushup accuracy | Unproven | P5-3. Ships marked beta if it misses 90% detection. |
+
+### Decisions I want reviewed
+
+All are in `DECISIONS.md`. These four are the ones where a different call is
+defensible and the cost of being wrong is real:
+
+1. **`rust` changed `#C4573F` → `#D17D6A`** (P1-16). The original failed the
+   design system's own 4.5:1 contrast floor on all three surfaces. It is used
+   only as text, so the change is safe — but it is your palette.
+2. **The 40 MB size target revised to 45 MB** (P4-3). 42.9 MB measured on arm64,
+   and ~20 MB of that is the ML Kit runtime, the bundled models and SQLCipher —
+   the cost of working offline with encrypted storage. Hitting 40 means giving
+   one of those up.
+3. **A system-UI abort breaks the streak but does not zero it the same day**
+   (P2-12). The aborted day is a hole in the sequence rather than an instant
+   reset. Defensible either way; I picked the one that keeps a single streak
+   rule instead of two.
+4. **`angle` ships in the release payload** (P2-20) while the rest of the debug
+   block does not. Per-user calibration derives a range of motion from it, and
+   depth normalises against the very thresholds calibration replaces — so
+   deriving from depth would have failed for exactly the limited-mobility user
+   the feature exists for.
+
+### Where my confidence is lowest, honestly
+
+**The alarm firing reliably on a real OEM-skinned phone.** Everything else here
+is testable and tested; this is not, and it is the only thing that actually
+matters. The Kotlin alarm chain has 54 JVM tests covering the logic — DST
+transitions, reboot re-registration, repeat roll-forward, wake-lock release —
+but not one of them proves `AlarmManager` fires on a locked Xiaomi at 6am with
+the app swiped away. P1-7 fixed a repeat-loss bug that would have silently
+dropped alarms forever; I found it by reading, not by running, which tells you
+how much of this class of bug reading can catch and how much it cannot. **P5-1
+is the test that decides whether this product works.** Run it on a Xiaomi or
+Samsung, run it for several consecutive days, and run it on release.
+
+Second-lowest: **pushup counting.** The fusion approach is sound on paper and
+the parity fixture proves the two ports agree — but agreeing with each other is
+not the same as being right, and every threshold in the engine is a stated
+guess awaiting exactly the corpus P5-3 collects. I would not be surprised by
+either 92% or 60% on the first run.
+
+Least worried about: the Dart layers. The rep engine, the alarm reconciler, the
+mission teardown and the calibration flow are all pure logic with dense tests,
+and the tests were written against the acceptance criteria rather than against
+what I had just written.
+
+---
+
+## DEFERRED WORK — Phase 2 is now complete, so this is unblocked
 
 ### Integration test over the real Drift database
 
