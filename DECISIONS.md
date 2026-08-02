@@ -667,3 +667,76 @@ absolute degrees, so the same rule works for a 55° pushup band and a 90° squat
 band without a second constant per exercise.
 
 Reversible: yes.
+
+## 2026-08-02 — P3-1 — Hand-written Swift AlarmKit bridge, not `flutter_alarmkit`
+Options considered:
+- `flutter_alarmkit` (pub.dev), the only AlarmKit plugin of any maturity.
+- A hand-written Swift bridge implementing the existing alarm channel contract.
+
+**Evidence gathered 2026-08-02:**
+- `flutter_alarmkit` 0.4.0, published 19 days ago; 15 releases, the first
+  13 months ago and five in the last seven weeks. Verified publisher
+  (`gdelataillade.me`), MIT, 17 GitHub stars, 2 open issues, 0 open PRs,
+  ~1.29k weekly downloads, 160 pub points, Dart SDK ≥ 3.7.
+- Requires iOS 26+, Flutter 3.38+, Xcode 26+. Calls below iOS 26 throw a
+  catchable `PlatformException` rather than failing silently.
+- API covers one-shot, countdown and recurring alarms with weekday selection,
+  individual and bulk cancel, authorisation, `getAlarms()`, an `alarmUpdates()`
+  stream, custom sounds and Live Activity customisation.
+
+Chose: the hand-written bridge. Not because the plugin is bad — it is
+maintained, permissively licensed and broader than what we need. Three reasons
+specific to this app:
+
+1. **The contract already exists and Android implements it.** `docs/05_NATIVE_CONTRACTS.md`
+   fixes a nine-argument `schedule` including `repeatDays`, and P1-7 showed that
+   getting the repeat bookkeeping wrong loses alarms permanently and silently.
+   The plugin would sit as an adapter between our contract and its own shape,
+   which is a translation layer in front of the one piece of code that must not
+   lose an alarm.
+2. **The part that matters most is app-specific glue the plugin cannot supply.**
+   The alarm's secondary button has to run a custom `AppIntent` that opens
+   Reveille directly on `/mission/<id>`. That intent, and the id bookkeeping
+   behind it, is ours either way.
+3. **It is 0.4.0 at nineteen days old with 17 stars.** That is a fine dependency
+   for a timer feature and a poor one to hang a wake-up guarantee on. A bridge
+   we own is a bridge we can fix at 6am.
+
+Reversible: yes, and cheaply — the channel boundary is the same either way, so
+swapping the Swift implementation for the plugin later touches no Dart.
+
+## 2026-08-02 — P3-1 — **iOS cannot fully enforce the product's central promise, and the spec is wrong to imply it can**
+This is a platform limitation, not an implementation choice, and it is flagged
+for the human rather than hidden.
+
+AlarmKit renders the alert UI itself. Its **stop control is system-drawn** — a
+button before iOS 26.1, a slider from 26.1 — and there is no API to intercept,
+replace or condition it. `AlarmPresentation.Alert` lets an app supply a
+*secondary* button whose behaviour is `.countdown` or `.custom`, and a custom
+intent is how we will open straight to the mission. But the stop control itself
+cannot be gated on doing twenty squats.
+
+So on iOS the alarm is dismissible without exercise. On Android it is not. That
+is a real difference in what the product *is* on the two platforms, and
+`docs/01_PRODUCT_SPEC.md`'s framing — an alarm that can only be stopped by
+completing reps — is not achievable on iOS as written.
+
+What we do about it, and what we do not:
+- **Do not** ship a foreground-audio alarm to regain control. `docs/04_BUILD_PLAN.md`
+  P3-2 already forbids the `audio` background mode as an AlarmKit workaround,
+  and it invites review rejection. It would also be a worse alarm.
+- **Do** make the mission the path of least resistance: the custom secondary
+  button opens straight to `/mission/<id>`, so the intended flow is one tap.
+- **Do** record an alarm stopped from the system UI as an **aborted** session,
+  not a completed one. The streak is the only remaining consequence, and it
+  should still bite. This is the honest accounting and it costs nothing.
+- **Do** say so plainly in the App Store description rather than let a user
+  discover it. Carried to P4-3.
+
+**Flagged for human review at Phase 5:** whether iOS ships at all given this, or
+ships with the difference stated up front. That is a product call, not mine. The
+Phase 3 work proceeds on the assumption that it ships with the difference
+stated, because the alternative — no iOS — is the larger decision and reversing
+it later costs nothing that is being built now.
+
+Reversible: the accounting and the copy, yes. The platform limitation, no.

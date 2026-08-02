@@ -50,6 +50,10 @@ Claude Code appends one row per completed task. Do not edit by hand.
 
 | P2-20 | DONE | `lib/domain/rep/{personal_calibration,exercise_profile}.dart`, `lib/domain/ports/calibration_repository.dart`, `lib/data/{calibration_controller,repositories/calibration_repository_impl}.dart`, `lib/platform/mission_channel.dart`, `android/.../mission/PoseAnalyzer.kt`, `docs/05_NATIVE_CONTRACTS.md`, plus four test files | Derives a user's `downThreshold`/`upThreshold` from three recorded reps, stored per exercise, falling back to the global constants when skipped. Derivation is pure and separate from storage. **Robust percentiles rather than min/max**, so one mis-detected wrist at peak flexion cannot become someone's permanent threshold, and a margin inside the observed extremes so they need not match their single best rep forever. Bounds are checked as a multiple of the *profile's own* range, which works for a 55° pushup band and a 90° squat band with no second constant. A rejected recording **writes nothing and names the reason** — a silent fallback is indistinguishable from success until 6am — and a failed retry cannot overwrite an earlier good result. **Found and fixed a design trap**: `angle` was debug-only, and depth normalises against the very thresholds being replaced, so deriving from depth would have failed for exactly the limited-mobility user the feature exists for while working for everyone who did not need it. `angle` now ships in release, documented in the contract, with a JVM test so the Swift port cannot drop it. 54 tests, including one that walks the limited-mobility case end to end. My own tuning lint caught the five new constants living outside the block; they moved. |
 
+| P3-1 | DONE | `DECISIONS.md` | Evidence gathered from pub.dev and GitHub on 2026-08-02: `flutter_alarmkit` 0.4.0, 19 days old, 15 releases, verified publisher, MIT, 17 stars, 2 open issues, ~1.29k weekly downloads, iOS 26+ / Xcode 26+. Chose a **hand-written Swift bridge** — the nine-argument contract already exists and Android implements it, the part that matters most (a custom `AppIntent` opening `/mission/<id>`) is ours either way, and a 0.4.0 package at nineteen days old is a poor thing to hang a wake-up guarantee on. Reversible cheaply; the channel boundary is identical. **Also surfaced a platform limitation that contradicts the product spec** — see the BLOCKED section. |
+| P3-4 | DONE | `lib/platform/ios_version.dart`, `lib/ui/screens/onboarding/ios_gate_screen.dart`, `lib/app.dart`, `test/ui/ios_gate_test.dart` | Gates above the router rather than inside it: on an unsupported OS there is no route worth reaching, and a deep link from a stale alarm registration would otherwise land on the ring screen with no working alarm behind it. An unparseable version string is treated as **supported**, deliberately — a wrongly-gated user cannot use the app at all, while a wrongly-admitted one gets a catchable `PlatformException` from AlarmKit. The screen offers no way through: no "continue anyway", no email capture, no store link, each of which would be a route back to the degraded alarm the build plan forbids. 10 tests, including one asserting no button of any kind exists. **The 200% text-scale test found a real overflow** on the 320×568 screen size these users are on by definition; the screen is now scrollable and centres only when it fits. |
+| P3-7 | DONE | `docs/TEST_PLAN_IOS.md` | 24 cases across firing, the alarm action, camera and layout, each with an empty result cell and a results table. Written not to be run: A5 (fires after a cold reboot with the app never opened), A7/A8 (the iOS half of the P1-7 repeat-loss bug — a repeat must survive an *aborted* occurrence), B5 (a system-UI stop is recorded as an abort so the streak still bites), D3 (the abort control clears the home indicator, since it is the one control that must always be hittable). Says up front that release builds are required and simulators prove nothing here. |
+
 ## Seed coverage against the build plan
 
 What the seeded code already delivers, and what each task still owes. "Partial"
@@ -73,14 +77,35 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 ## STOPPING POINT
 
-**Phase 2 is complete.** Resume at **P3-1** (Phase 3, iOS). Phase 3 (iOS) and
+**Phase 2 is complete.** P3-1, P3-4 and P3-7 are done. Resume at **P3-2**, and
+expect to write P3-2, P3-3, P3-5 and P3-6 without being able to verify any of
+them — **there is no Xcode on this machine**, only Command Line Tools, so
+`flutter build ios`, `swift test` and the simulator sweep all fail before they
+start. Write the Swift, mark the row `BLOCKED-TECHNICAL`, move on. Phase 3 (iOS) and
 Phase 4 remain untouched.
 
-**Green:** 825 Dart tests, 54 Kotlin, `bash tool/verify.sh` exit 0. Debug and
+**Green:** 835 Dart tests, 54 Kotlin, `bash tool/verify.sh` exit 0. Debug and
 release APKs build.
 
 **Done:** Phase S, Phase 0, Phase 1, all of Phase 2 (P2-14's three device measurements excepted), and P2-17 (pulled forward
 before the Kotlin port so the port was written once against a settled shape).
+
+**BLOCKED-TECHNICAL — no Xcode.** `xcode-select` points at
+`/Library/Developer/CommandLineTools`. Every Phase 3 verification that compiles
+or runs Swift is unreachable here: P3-2 (`flutter build ios --no-codesign`),
+P3-3 (bridge compiles + id bookkeeping tests), P3-5 (Swift parity run), P3-6
+(simulator sweep). Install Xcode 26+ and re-run those four.
+
+**iOS cannot fully enforce the product's central promise.** AlarmKit draws its
+own alert and its stop control is system-drawn — a button before 26.1, a slider
+from 26.1 — with no API to intercept it. So on iOS the alarm *can* be stopped
+without doing the reps, and `docs/01_PRODUCT_SPEC.md` is not achievable there as
+written. Mitigations chosen and logged in `DECISIONS.md`: the custom secondary
+button opens straight to the mission so that is the path of least resistance,
+and a system-UI stop is recorded as an **aborted** session so the streak still
+breaks. **Whether iOS ships at all given this is a product call for the human**
+— Phase 3 proceeds assuming it ships with the difference stated up front, since
+that is the reversible assumption.
 
 **BLOCKED-DEVICE:** the camera runtime — preview surface, real FPS, CameraX
 bind — and **P2-14's three measurements** (sustained FPS, 60s battery delta,
