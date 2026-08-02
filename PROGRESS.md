@@ -32,6 +32,8 @@ Claude Code appends one row per completed task. Do not edit by hand.
 | P1-9 | DONE | `lib/data/alarm_reconciler.dart`, `test/data/alarm_reconciler_test.dart` | Compares `scheduledIds()` against enabled alarms on every foreground and repairs both directions: re-registers what the OS lost, and cancels registrations the database no longer wants (an alarm the user deleted that still fires is worse than a missed one — they cannot turn it off from the app). Returns a `ReconcileReport` rather than only logging, so the discrepancy counts are inspectable; they are the app's only OEM-killer telemetry and stay local. 14 tests. Two behaviours pinned specifically: a **failed** id query does nothing at all rather than re-registering everything, and only *missing* alarms are re-registered — both avoid the re-register storm PowerGenie restricts apps for. |
 | P1-10 | DONE | `lib/router.dart`, `lib/app.dart`, `lib/main.dart`, `lib/ui/format.dart`, `lib/ui/screens/alarm_list/**`, `lib/ui/screens/ring/ring_screen.dart`, `test/support/app_harness.dart`, `test/ui/{alarm_list_screen,app_scaffold}_test.dart` | Alarm list per the wireframe: next-alarm hero stated as a duration, hairline, rows with time/repeat/mission/toggle, sodium pill add button, spec empty-state copy. `findNextAlarm` is pure and separate because "soonest to fire" is not "earliest in the day" — a Monday-only 06:00 is further off than a daily 08:00, and there is a test for exactly that. **Also completes P1-8's Flutter half**: the router, the `/ring/:id` route the Kotlin `getInitialRoute()` boots onto, and the ring screen (no snooze, sodium sweep, hold-to-abort). 19 list tests + 8 app/route tests. |
 | P1-11 | DONE | `lib/ui/screens/alarm_edit/alarm_edit_screen.dart`, `lib/l10n/strings.dart`, `test/ui/alarm_edit_screen_test.dart` | Time steppers (hour wraps 23→00 like a dial), seven day chips, exercise picker, **rep stepper not a text field** — asserted by a test that no `TextField` exists on the screen. Delete is two-step. Save is disabled on an invalid draft. Hand-built rather than using Material's `TimePicker`, which brings its own modal theming and a keyboard-entry mode. 25 tests. Two accessibility fixes fell out of writing them: the two time steppers shared a semantics label (a screen reader would announce "Time up" twice with no way to tell them apart), and day chips announced their abbreviation twice — they now speak the long day name once. |
+| P2-10 | DONE | `lib/domain/rep/calibration.dart`, `lib/domain/rep/{rep_state_machine,exercise_profile}.dart`, `lib/ui/screens/mission/{calibration_view,mission_screen}.dart`, `android/.../mission/{RepEngine,RepStateMachine}.kt`, `test/domain/calibration_test.dart`, `test/ui/calibration_view_test.dart` | **Closes S-3 review item 3**: the hold is now measured in milliseconds, not 45 frames — at the 15 FPS the spec budgets for, the old constant was a three-second hold. Filling silhouette (upright and prone), pushup placement card with named props, and specific guidance per fault. 38 tests: one per guidance state, the transition to counting, and frame-rate independence. Ported to Kotlin in the same commit; **parity fixture passed unchanged**. Two decisions logged — readiness gates on detection rather than geometry, and low light is judged on mean rather than minimum confidence (a well-lit user with feet out of shot was being told to turn a light on). |
+| P2-11 | DONE | `lib/data/mission_controller.dart`, `lib/ui/screens/mission/mission_summary.dart`, `lib/ui/theme/motion.dart`, `test/data/mission_controller_test.dart`, `test/ui/mission_summary_test.dart` | Teardown is one path for **every** exit — completed, aborted, engine failure — ordered by what a failure costs: stop the engine (a bound camera keeps the OS privacy indicator lit), then dismiss the alarm (skipping it leaves the alarm ringing with no UI to stop it), then persist the session (the only step whose failure costs nothing but a stats row). Every step runs even if an earlier one throws; teardown that gives up halfway is how a camera stays on. `MissionEnding` reports the three outcomes as **separate flags** rather than one "cleaned up" boolean, because Phase 5 needs to know which one failed. 33 tests: the build plan's verification is the parameterised group asserting `dismiss` and `stop` on all three outcomes, plus partial-failure cases. The summary auto-dismisses after 4s or on tap, with a re-entrancy guard — the caller pops a route and popping twice takes the screen underneath with it. |
 
 ## Seed coverage against the build plan
 
@@ -56,13 +58,13 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 ## STOPPING POINT
 
-**Resume at P2-10** (calibration flow). Then P2-11 onward. Phase 3 (iOS) and
+**Resume at P2-12** (abort path). Then P2-13 onward. Phase 3 (iOS) and
 Phase 4 remain untouched.
 
-**Green:** 575 Dart tests, 39 Kotlin, `bash tool/verify.sh` exit 0. Debug and
+**Green:** 646 Dart tests, 39 Kotlin, `bash tool/verify.sh` exit 0. Debug and
 release APKs build.
 
-**Done:** Phase S, Phase 0, Phase 1, P2-1 – P2-9, and P2-17 (pulled forward
+**Done:** Phase S, Phase 0, Phase 1, P2-1 – P2-11, and P2-17 (pulled forward
 before the Kotlin port so the port was written once against a settled shape).
 
 **BLOCKED-DEVICE:** the camera runtime — preview surface, real FPS, CameraX
@@ -86,7 +88,6 @@ bind. Code is written and compiles; carried to P2-14 and P5-5.
 - The parity fixture stores coordinates, not angles, and `expectedHints`
   records hint *changes*. Regenerate with
   `dart run tool/generate_parity_fixture.dart`.
-| P2-10 | DONE | `lib/domain/rep/calibration.dart`, `lib/domain/rep/{rep_state_machine,exercise_profile}.dart`, `lib/ui/screens/mission/{calibration_view,mission_screen}.dart`, `android/.../mission/{RepEngine,RepStateMachine}.kt`, `test/domain/calibration_test.dart`, `test/ui/calibration_view_test.dart` | **Closes S-3 review item 3**: the hold is now measured in milliseconds, not 45 frames — at the 15 FPS the spec budgets for, the old constant was a three-second hold. Filling silhouette (upright and prone), pushup placement card with named props, and specific guidance per fault. 38 tests: one per guidance state, the transition to counting, and frame-rate independence. Ported to Kotlin in the same commit; **parity fixture passed unchanged**. Two decisions logged — readiness gates on detection rather than geometry, and low light is judged on mean rather than minimum confidence (a well-lit user with feet out of shot was being told to turn a light on). |
 
 ## DEFERRED WORK — pick up when Phase 2 is done
 

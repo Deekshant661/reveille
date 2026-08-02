@@ -20,6 +20,11 @@ abstract final class Motion {
   /// same reason: it is a duration, and exactly one place should define it.
   static const Duration testAlarmLead = Duration(seconds: 60);
 
+  /// How long the post-mission summary stays before dismissing itself. A
+  /// product constant: the user is awake and the alarm is off, and an app that
+  /// lingers after doing its job at 6am is one that gets uninstalled.
+  static const Duration missionSummaryDwell = Duration(seconds: 4);
+
   static const Curve easeOut = Curves.easeOutCubic;
   static const Curve easeOutLong = Curves.easeOutQuint;
 
