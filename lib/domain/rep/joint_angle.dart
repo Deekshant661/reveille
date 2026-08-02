@@ -34,6 +34,30 @@ abstract final class Lm {
   static const int leftAnkle = 27;
   static const int rightAnkle = 28;
   static const int count = 33;
+
+  /// Short labels for the tuning HUD's confidence table.
+  ///
+  /// Abbreviated on purpose: the HUD has to be read at a glance from a metre
+  /// away, mid-pushup, and "L.SHLD" is legible at a size "left shoulder" is
+  /// not. Debug-only, which is why it is not in `l10n/strings.dart` with the
+  /// copy a user actually sees.
+  static const Map<int, String> shortNames = <int, String>{
+    nose: 'NOSE',
+    leftShoulder: 'L.SHLD',
+    rightShoulder: 'R.SHLD',
+    leftElbow: 'L.ELB',
+    rightElbow: 'R.ELB',
+    leftWrist: 'L.WRST',
+    rightWrist: 'R.WRST',
+    leftHip: 'L.HIP',
+    rightHip: 'R.HIP',
+    leftKnee: 'L.KNEE',
+    rightKnee: 'R.KNEE',
+    leftAnkle: 'L.ANK',
+    rightAnkle: 'R.ANK',
+  };
+
+  static String label(int index) => shortNames[index] ?? '#$index';
 }
 
 /// One frame of pose output with the timestamp it was captured at.

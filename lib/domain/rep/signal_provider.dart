@@ -43,6 +43,18 @@ abstract interface class SignalProvider {
 
   SignalReading read(PoseFrame frame);
 
+  /// The primary joint angle from the most recent [read], in degrees.
+  ///
+  /// Exposed for the tuning HUD. Reading back what the provider already
+  /// computed, rather than recomputing it in the HUD, is the only way the
+  /// displayed angle cannot disagree with the angle the counter used.
+  double? get lastPrimaryAngle;
+
+  /// Raw signal values and their fusion weights from the most recent [read].
+  /// Empty for the single-angle exercises, which have one signal and no
+  /// weighting.
+  Map<String, double> get lastSignals;
+
   /// Builds the right provider for [profile].
   ///
   /// The single place exercise type maps to counting strategy.
@@ -63,6 +75,14 @@ class SingleAngleSignalProvider implements SignalProvider {
 
   final ExerciseProfile profile;
 
+  double? _lastAngle;
+
+  @override
+  double? get lastPrimaryAngle => _lastAngle;
+
+  @override
+  Map<String, double> get lastSignals => const <String, double>{};
+
   @override
   void calibrate(PoseFrame frame) {}
 
@@ -70,11 +90,12 @@ class SingleAngleSignalProvider implements SignalProvider {
   void observe(PoseFrame frame) {}
 
   @override
-  void reset() {}
+  void reset() => _lastAngle = null;
 
   @override
   SignalReading read(PoseFrame frame) {
     final angle = _primaryAngle(frame);
+    _lastAngle = angle;
     if (angle == null) return SignalReading.unusable;
 
     final span = profile.upThreshold - profile.downThreshold;
@@ -112,6 +133,27 @@ class FusedSignalProvider implements SignalProvider {
   final SideLock sideLock;
   final SignalFusion _fusion;
 
+  FusedReading? _last;
+
+  @override
+  double? get lastPrimaryAngle => _last?.elbowAngle;
+
+  /// The three signals the strategy doc names, plus the two weights that
+  /// decide how much each counting signal contributed. `bodyLine` has no
+  /// weight because it is a form check and never counts.
+  @override
+  Map<String, double> get lastSignals {
+    final r = _last;
+    if (r == null) return const <String, double>{};
+    return <String, double>{
+      if (r.elbowAngle != null) 'elbow': r.elbowAngle!,
+      if (r.displacement != null) 'displacement': r.displacement!,
+      if (r.bodyLineAngle != null) 'bodyLine': r.bodyLineAngle!,
+      'elbowWeight': profile.elbowWeight,
+      'displacementWeight': profile.displacementWeight,
+    };
+  }
+
   @override
   void observe(PoseFrame frame) => sideLock.observe(frame);
 
@@ -125,11 +167,13 @@ class FusedSignalProvider implements SignalProvider {
   void reset() {
     sideLock.reset();
     _fusion.reset();
+    _last = null;
   }
 
   @override
   SignalReading read(PoseFrame frame) {
     final reading = _fusion.read(frame);
+    _last = reading;
 
     // Refusing to count on disagreement is deliberate: a false positive sends
     // the user back to bed having done nothing, which is worse than a missed

@@ -37,6 +37,8 @@ Claude Code appends one row per completed task. Do not edit by hand.
 
 | P2-12 | DONE | `lib/ui/screens/mission/{mission_screen,calibration_view}.dart`, `test/ui/abort_path_test.dart` | **Found and fixed a safety bug**: the abort control was inside the counting branch, so it did not exist during calibration — the one state where the mission never starts and there is no other way out of a ringing alarm. It is now outside the branch and present in every mission state, including before the first event arrives; `CalibrationView` gave up its own `SafeArea`/padding so the guide and the abort share one column. 12 tests over the whole path: the full ten seconds, an early release cancelling, three short holds leaking no partial credit, reduce-motion not shortening the delay, reachable while calibrating, alarm silenced, session recorded as aborted with the partial count, and the streak broken. The streak assertion took a decision — the aborted day is a hole in the sequence (completing tomorrow restarts at one) rather than an on-the-spot zeroing, which would have put a second contradictory streak rule in the teardown. Both logged in `DECISIONS.md`. |
 
+| P2-13 | DONE | `lib/domain/rep/diagnostics.dart`, `lib/domain/rep/{rep_state_machine,signal_provider,joint_angle}.dart`, `lib/platform/mission_channel.dart`, `lib/ui/screens/mission/{tuning_hud,mission_screen}.dart`, `android/.../mission/{RepStateMachine,PoseAnalyzer}.kt`, `docs/05_NATIVE_CONTRACTS.md`, `test/domain/diagnostics_test.dart`, `test/ui/tuning_hud_test.dart`, `test/platform/mission_channel_test.dart`, `android/app/src/test/.../MissionEventPayloadTest.kt` | The Phase 5 instrument: live FPS colour-coded against the 15 FPS floor, primary angle, depth, phase, per-gate pass/fail, a confidence bar per required landmark, and for pushups the locked side with its margin, all three fusion signals with their weights, and a displacement sparkline. The wire contract gained a documented debug block (`angle`, `depth`, `gates`, `landmarkConfidence`, `sideMargin`) which native **drops at the boundary** — the engine computes it unconditionally, because an engine that behaves differently when observed is one whose tuning does not transfer to the build that ships. Diagnostics are a snapshot of what the counter already computed, never a recomputation, so the panel cannot disagree with the count it is explaining. "Absent in release" is pinned two ways: a JVM test asserting a release payload carries none of the nine debug keys, and a source assertion that the widget's guard is still the compile-time `!kReleaseMode`. 54 new tests. Ported to Kotlin in the same commit; **parity fixture passed unchanged**. |
+
 ## Seed coverage against the build plan
 
 What the seeded code already delivers, and what each task still owes. "Partial"
@@ -60,13 +62,13 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 ## STOPPING POINT
 
-**Resume at P2-13** (tuning HUD). Then P2-14 onward. Phase 3 (iOS) and
+**Resume at P2-14** (battery and performance — device-bound; expect BLOCKED-DEVICE, then P2-15 onward). Phase 3 (iOS) and
 Phase 4 remain untouched.
 
-**Green:** 658 Dart tests, 39 Kotlin, `bash tool/verify.sh` exit 0. Debug and
+**Green:** 699 Dart tests, 44 Kotlin, `bash tool/verify.sh` exit 0. Debug and
 release APKs build.
 
-**Done:** Phase S, Phase 0, Phase 1, P2-1 – P2-12, and P2-17 (pulled forward
+**Done:** Phase S, Phase 0, Phase 1, P2-1 – P2-13, and P2-17 (pulled forward
 before the Kotlin port so the port was written once against a settled shape).
 
 **BLOCKED-DEVICE:** the camera runtime — preview surface, real FPS, CameraX

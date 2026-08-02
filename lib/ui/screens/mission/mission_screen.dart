@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../l10n/strings.dart';
@@ -16,6 +17,7 @@ import '../../widgets/skeleton_overlay.dart';
 import '../../widgets/tally.dart';
 import '../../widgets/utility_label.dart';
 import 'calibration_view.dart';
+import 'tuning_hud.dart';
 
 /// The mission: camera, count, tally, form hint, abort.
 ///
@@ -38,6 +40,7 @@ class MissionScreen extends StatelessWidget {
     this.confidenceFloor = 0.5,
     this.sessionSeed = 0,
     this.abortHold = Motion.abortHold,
+    this.showTuningHud = true,
   });
 
   /// The latest event from the engine. Null before the first frame arrives.
@@ -52,6 +55,12 @@ class MissionScreen extends StatelessWidget {
   final double confidenceFloor;
   final int sessionSeed;
   final Duration abortHold;
+
+  /// Whether to draw the P2-13 tuning HUD **in debug builds**. Release builds
+  /// never draw it whatever this says — the `!kReleaseMode` guard below is a
+  /// compile-time constant and the subtree is tree-shaken out. This flag only
+  /// exists so tests can prove the guard is what controls the rendering.
+  final bool showTuningHud;
 
   /// Calibration owns the screen until the engine says counting has begun.
   /// Showing a rep counter reading "20 to go" while the app cannot yet see the
@@ -142,6 +151,13 @@ class MissionScreen extends StatelessWidget {
               ),
             ),
           ),
+
+          // `kReleaseMode` is a const, so this whole branch — and with it the
+          // HUD's entire subtree — is removed from a release binary rather
+          // than merely hidden at runtime. Do not replace it with a runtime
+          // flag; `test/ui/tuning_hud_test.dart` reads this file and fails if
+          // the guard goes missing.
+          if (!kReleaseMode && showTuningHud) TuningHud(event: event),
         ],
       ),
     );

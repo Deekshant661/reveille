@@ -1,4 +1,5 @@
 import 'calibration.dart';
+import 'diagnostics.dart';
 import 'exercise_profile.dart';
 import 'form_validator.dart';
 import 'joint_angle.dart';
@@ -118,6 +119,19 @@ class RepStateMachine {
   /// while calibrating.
   double calibrationProgress = 0;
 
+  RepDiagnostics _diagnostics = RepDiagnostics.idle;
+
+  /// The last frame's internals, for the Phase 5 tuning HUD.
+  ///
+  /// Recorded on every frame rather than behind a debug flag: an engine that
+  /// behaves differently when it is being observed is an engine whose tuning
+  /// does not transfer to the build that ships.
+  RepDiagnostics get diagnostics => _diagnostics;
+
+  Map<int, double> _landmarkConfidence(PoseFrame frame) => <int, double>{
+    for (final i in profile.requiredLandmarks) i: frame[i].confidence,
+  };
+
   void begin() {
     _phase = RepPhase.calibrating;
     _reps = 0;
@@ -158,6 +172,7 @@ class RepStateMachine {
       // make the next frame at the top say "go lower", which is both wrong
       // and the opposite of the actual problem.
       _maxDepthSinceTop = 0;
+      _record(frame, tracking: false);
       return _emit(
         hint: conf <= noPersonConfidenceCeiling
             ? Hint.noPerson
@@ -167,6 +182,7 @@ class RepStateMachine {
 
     switch (_phase) {
       case RepPhase.calibrating:
+        _record(frame, tracking: true);
         return _calibrate(frame);
       case RepPhase.ready:
       case RepPhase.up:
@@ -224,14 +240,24 @@ class RepStateMachine {
 
   RepEvent? _count(PoseFrame frame) {
     final depth = _depth(frame);
-    if (depth == null) {
-      return _emit(hint: _pendingFormHint ?? Hint.outOfFrame);
-    }
 
     // Depth is normalised so that 1.0 means the primary angle reached
     // downThreshold. The up gate is depth returning to ~0.
     const downGate = 1.0;
     const upGate = 0.0;
+
+    _record(
+      frame,
+      tracking: true,
+      depth: depth,
+      depthGate: depth != null && depth >= downGate,
+      formGate: _pendingFormHint == null,
+      agreementGate: _pendingFormHint != Hint.signalsDisagree,
+    );
+
+    if (depth == null) {
+      return _emit(hint: _pendingFormHint ?? Hint.outOfFrame);
+    }
 
     if (_phase == RepPhase.ready || _phase == RepPhase.up) {
       if (depth >= downGate) {
@@ -262,6 +288,7 @@ class RepStateMachine {
       // Stalled at the bottom. Not a rep; reset without penalty.
       _phase = RepPhase.ready;
       _descentStartMs = null;
+      _setTiming(false);
       return _emit(hint: Hint.tooSlow);
     }
 
@@ -273,8 +300,10 @@ class RepStateMachine {
       _maxDepthSinceTop = 0;
 
       if (elapsed < profile.minRepMs) {
+        _setTiming(false);
         return _emit(hint: Hint.tooFast);
       }
+      _setTiming(true);
       if (_formBrokenThisRep) {
         final hint = _pendingFormHint ?? Hint.backNotStraight;
         _formBrokenThisRep = false;
@@ -292,6 +321,55 @@ class RepStateMachine {
     }
 
     return _emit(hint: _pendingFormHint);
+  }
+
+  /// Snapshots this frame's internals for the tuning HUD.
+  ///
+  /// Gates left null are omitted from the map rather than recorded as false:
+  /// "does not apply in this phase" and "failed" are different things, and a
+  /// HUD that shows a red depth gate during calibration teaches the reader to
+  /// ignore red.
+  void _record(
+    PoseFrame frame, {
+    required bool tracking,
+    double? depth,
+    bool? depthGate,
+    bool? formGate,
+    bool? agreementGate,
+  }) {
+    _diagnostics = RepDiagnostics(
+      phase: _phase,
+      depth: depth,
+      primaryAngle: _signal.lastPrimaryAngle,
+      gates: <String, bool>{
+        Gate.tracking: tracking,
+        Gate.depth: ?depthGate,
+        Gate.form: ?formGate,
+        Gate.agreement: ?agreementGate,
+      },
+      signals: _signal.lastSignals,
+      displacement: _signal.lastSignals['displacement'],
+      lockedSide: _sideLock.lockedSide?.name,
+      sideMargin: _sideLock.isLocked ? _sideLock.margin : null,
+      landmarkConfidence: _landmarkConfidence(frame),
+    );
+  }
+
+  /// Records the timing gate on the frame just snapshotted. Separate from
+  /// [_record] because timing is only knowable at the end of a rep, after the
+  /// snapshot has already been taken.
+  void _setTiming(bool passed) {
+    _diagnostics = RepDiagnostics(
+      phase: _phase,
+      depth: _diagnostics.depth,
+      primaryAngle: _diagnostics.primaryAngle,
+      gates: <String, bool>{..._diagnostics.gates, Gate.timing: passed},
+      signals: _diagnostics.signals,
+      displacement: _diagnostics.displacement,
+      lockedSide: _diagnostics.lockedSide,
+      sideMargin: _diagnostics.sideMargin,
+      landmarkConfidence: _diagnostics.landmarkConfidence,
+    );
   }
 
   RepEvent _emit({String? hint, bool repCounted = false}) => RepEvent(

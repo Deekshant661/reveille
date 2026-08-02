@@ -17,6 +17,7 @@ class SideLock {
     private var locked: BodySide? = null
 
     val lockedSide: BodySide? get() = locked
+    val isLocked: Boolean get() = locked != null
 
     /** Confidence gap between the chosen and rejected side, for the HUD. */
     val margin: Double
@@ -440,6 +441,12 @@ interface SignalProvider {
     fun reset()
     fun read(frame: PoseFrame): SignalReading
 
+    /** Primary joint angle from the most recent [read], in degrees. */
+    val lastPrimaryAngle: Double?
+
+    /** Raw signal values and fusion weights from the most recent [read]. */
+    val lastSignals: Map<String, Double>
+
     companion object {
         fun forProfile(
             profile: ExerciseProfile,
@@ -455,12 +462,22 @@ interface SignalProvider {
 class SingleAngleSignalProvider(
     private val profile: ExerciseProfile,
 ) : SignalProvider {
+    private var lastAngle: Double? = null
+
+    override val lastPrimaryAngle: Double? get() = lastAngle
+    override val lastSignals: Map<String, Double> get() = emptyMap()
+
     override fun calibrate(frame: PoseFrame) = Unit
     override fun observe(frame: PoseFrame) = Unit
-    override fun reset() = Unit
+
+    override fun reset() {
+        lastAngle = null
+    }
 
     override fun read(frame: PoseFrame): SignalReading {
-        val angle = primaryAngle(frame) ?: return SignalReading()
+        val angle = primaryAngle(frame)
+        lastAngle = angle
+        if (angle == null) return SignalReading()
 
         val span = profile.upThreshold - profile.downThreshold
         val depth = ((profile.upThreshold - angle) / span).coerceIn(0.0, 1.0)
@@ -486,6 +503,21 @@ class FusedSignalProvider(
     private val sideLock: SideLock,
 ) : SignalProvider {
     private val fusion = SignalFusion(profile, sideLock)
+    private var last: FusedReading? = null
+
+    override val lastPrimaryAngle: Double? get() = last?.elbowAngle
+
+    override val lastSignals: Map<String, Double>
+        get() {
+            val r = last ?: return emptyMap()
+            return buildMap {
+                r.elbowAngle?.let { put("elbow", it) }
+                r.displacement?.let { put("displacement", it) }
+                r.bodyLineAngle?.let { put("bodyLine", it) }
+                put("elbowWeight", profile.elbowWeight)
+                put("displacementWeight", profile.displacementWeight)
+            }
+        }
 
     override fun observe(frame: PoseFrame) = sideLock.observe(frame)
 
@@ -497,10 +529,12 @@ class FusedSignalProvider(
     override fun reset() {
         sideLock.reset()
         fusion.reset()
+        last = null
     }
 
     override fun read(frame: PoseFrame): SignalReading {
         val reading = fusion.read(frame)
+        last = reading
         if (reading.disagree) {
             return SignalReading(hint = Hint.SIGNALS_DISAGREE)
         }
@@ -510,6 +544,28 @@ class FusedSignalProvider(
         )
     }
 }
+
+/** Port of `lib/domain/rep/diagnostics.dart`'s gate keys. */
+object Gate {
+    const val TRACKING = "tracking"
+    const val DEPTH = "depth"
+    const val TIMING = "timing"
+    const val FORM = "form"
+    const val AGREEMENT = "agreement"
+}
+
+/** Port of `RepDiagnostics`. Everything the Phase 5 tuning HUD needs. */
+data class RepDiagnostics(
+    val phase: RepPhase,
+    val depth: Double? = null,
+    val primaryAngle: Double? = null,
+    val gates: Map<String, Boolean> = emptyMap(),
+    val signals: Map<String, Double> = emptyMap(),
+    val displacement: Double? = null,
+    val lockedSide: String? = null,
+    val sideMargin: Double? = null,
+    val landmarkConfidence: Map<Int, Double> = emptyMap(),
+)
 
 /**
  * Kotlin port of `lib/domain/rep/rep_state_machine.dart`.
@@ -541,6 +597,58 @@ class RepStateMachine(
     val phase: RepPhase get() = currentPhase
     val reps: Int get() = repCount
     val lockedSide: BodySide? get() = sideLock.lockedSide
+
+    private var currentDiagnostics = RepDiagnostics(RepPhase.IDLE)
+
+    /**
+     * The last frame's internals, for the Phase 5 tuning HUD.
+     *
+     * Recorded on every frame rather than behind a debug flag: an engine that
+     * behaves differently when observed is an engine whose tuning does not
+     * transfer to the build that ships. The payload drops these fields at the
+     * channel boundary instead.
+     */
+    val diagnostics: RepDiagnostics get() = currentDiagnostics
+
+    private fun landmarkConfidence(frame: PoseFrame): Map<Int, Double> =
+        profile.requiredLandmarks.associateWith { frame[it].confidence }
+
+    private fun record(
+        frame: PoseFrame,
+        tracking: Boolean,
+        depth: Double? = null,
+        depthGate: Boolean? = null,
+        formGate: Boolean? = null,
+        agreementGate: Boolean? = null,
+    ) {
+        currentDiagnostics = RepDiagnostics(
+            phase = currentPhase,
+            depth = depth,
+            primaryAngle = signal.lastPrimaryAngle,
+            gates = buildMap {
+                put(Gate.TRACKING, tracking)
+                depthGate?.let { put(Gate.DEPTH, it) }
+                formGate?.let { put(Gate.FORM, it) }
+                agreementGate?.let { put(Gate.AGREEMENT, it) }
+            },
+            signals = signal.lastSignals,
+            displacement = signal.lastSignals["displacement"],
+            lockedSide = sideLock.lockedSide?.name?.lowercase(),
+            sideMargin = if (sideLock.isLocked) sideLock.margin else null,
+            landmarkConfidence = landmarkConfidence(frame),
+        )
+    }
+
+    /**
+     * Records the timing gate on the frame just snapshotted. Separate because
+     * timing is only knowable at the end of a rep, after [record] has run.
+     */
+    private fun setTiming(passed: Boolean) {
+        currentDiagnostics = currentDiagnostics.copy(
+            phase = currentPhase,
+            gates = currentDiagnostics.gates + (Gate.TIMING to passed),
+        )
+    }
 
     fun begin() {
         currentPhase = RepPhase.CALIBRATING
@@ -580,6 +688,7 @@ class RepStateMachine(
             }
             // They may well have been deep enough; we simply stopped seeing.
             maxDepthSinceTop = 0.0
+            record(frame, tracking = false)
             return emit(
                 hint = if (conf <= ExerciseProfile.NO_PERSON_CONFIDENCE_CEILING) {
                     Hint.NO_PERSON
@@ -590,7 +699,10 @@ class RepStateMachine(
         }
 
         return when (currentPhase) {
-            RepPhase.CALIBRATING -> calibrate(frame)
+            RepPhase.CALIBRATING -> {
+                record(frame, tracking = true)
+                calibrate(frame)
+            }
             RepPhase.READY, RepPhase.UP, RepPhase.DOWN -> count(frame)
             else -> null
         }
@@ -618,10 +730,22 @@ class RepStateMachine(
 
     private fun count(frame: PoseFrame): RepEvent? {
         val depth = depthOf(frame)
-            ?: return emit(hint = pendingFormHint ?: Hint.OUT_OF_FRAME)
 
         val downGate = 1.0
         val upGate = 0.0
+
+        record(
+            frame,
+            tracking = true,
+            depth = depth,
+            depthGate = depth != null && depth >= downGate,
+            formGate = pendingFormHint == null,
+            agreementGate = pendingFormHint != Hint.SIGNALS_DISAGREE,
+        )
+
+        if (depth == null) {
+            return emit(hint = pendingFormHint ?: Hint.OUT_OF_FRAME)
+        }
 
         if (currentPhase == RepPhase.READY || currentPhase == RepPhase.UP) {
             if (depth >= downGate) {
@@ -650,6 +774,7 @@ class RepStateMachine(
         if (start != null && frame.timestampMs - start > profile.maxRepMs) {
             currentPhase = RepPhase.READY
             descentStartMs = null
+            setTiming(false)
             return emit(hint = Hint.TOO_SLOW)
         }
 
@@ -660,8 +785,10 @@ class RepStateMachine(
             maxDepthSinceTop = 0.0
 
             if (elapsed < profile.minRepMs) {
+                setTiming(false)
                 return emit(hint = Hint.TOO_FAST)
             }
+            setTiming(true)
             if (formBrokenThisRep) {
                 val hint = pendingFormHint ?: Hint.BACK_NOT_STRAIGHT
                 formBrokenThisRep = false

@@ -552,3 +552,42 @@ than left implicit, because "breaks the streak" is a product claim and the
 build plan's wording alone does not settle which day it takes effect on.
 
 Reversible: yes.
+
+## 2026-08-02 — P2-13 — The rep engine computes HUD diagnostics unconditionally; the payload drops them at the boundary
+Options considered:
+- Guard the diagnostics with a build-mode check inside the engine, so release
+  does no extra work at all.
+- Compute always, and drop the fields in `MissionEventPayload.toMap` when the
+  build is not debug.
+
+Chose: the second. An engine that behaves differently when it is being observed
+is an engine whose Phase 5 tuning does not transfer to the build that ships —
+and the diagnostics are a snapshot of values the engine has already computed,
+not a second pass, so the cost is a few map allocations per frame at 10Hz.
+`docs/05_NATIVE_CONTRACTS.md` now documents the debug block and states this
+explicitly, so the Swift port in Phase 3 does not "optimise" it back.
+
+`MissionEventPayloadTest` asserts a release payload carries none of the nine
+debug keys and a debug payload carries all of them. That is the executable half
+of P2-13's "absent in release"; the other half is a source assertion that
+`MissionScreen`'s guard is still `!kReleaseMode`, which the compiler folds so
+the widget subtree is tree-shaken rather than merely skipped.
+
+Reversible: yes.
+
+## 2026-08-02 — P2-13 — A gate absent from the diagnostics map means "does not apply", not "failed"
+Options considered:
+- `Map<String, bool>` with every gate present every frame, defaulting to false.
+- Omit gates that cannot be evaluated in the current phase.
+
+Chose: omit. Timing is unknowable until a rep ends; depth is meaningless during
+calibration. Rendering those red for most of a set would make red the normal
+colour on the panel, and red is the only colour on it that has to mean
+something. The HUD renders an absent gate greyed, and the contract doc says so
+in as many words because the Kotlin and Swift payloads have to agree on it.
+
+The gate chips are also uppercased in the HUD, because the gate named `depth`
+and the depth readout on the top line are otherwise two different things with
+the same label on one instrument panel.
+
+Reversible: yes.

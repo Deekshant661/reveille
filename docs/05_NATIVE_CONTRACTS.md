@@ -142,10 +142,34 @@ hips_sagging  hips_piking  signals_disagree  phone_too_low  phone_wrong_angle
 get_into_position  feet_not_in_frame
 ```
 
-For pushups the stream carries three extra debug-only fields, present in debug
-builds only and ignored by release UI: `lockedSide` (`"left"|"right"`),
-`signals` (a map of the three fusion signal values), and `displacement` (the
-normalised shoulder displacement). These drive the tuning HUD.
+The stream carries a block of debug-only fields, present in debug builds only
+and absent from the release payload entirely. These drive the P2-13 tuning HUD:
+
+```
+fps: double?,               // measured over a 1s window
+angle: double?,             // primary joint angle in degrees
+depth: double?,             // 0..1, 1.0 = full depth
+gates: Map<String, bool>?,  // "tracking" "depth" "timing" "form" "agreement"
+                            //   a key ABSENT means the gate does not apply in
+                            //   this phase, which is not the same as failing
+landmarkConfidence: Map<String, double>?,  // keyed by landmark index as a
+                            //   string, because the channel codec has no
+                            //   integer-keyed map
+```
+
+and for pushups additionally:
+
+```
+lockedSide: String?,        // "left" | "right"
+sideMargin: double?,        // confidence margin over the rejected chain
+signals: Map<String, double>?,  // "elbow" "displacement" "bodyLine",
+                            //   plus "elbowWeight" and "displacementWeight"
+displacement: double?,      // normalised shoulder displacement, torso lengths
+```
+
+The engine computes these unconditionally on both platforms and the payload
+drops them at the boundary. Branching the engine itself on build mode would
+mean the thing being tuned in Phase 5 is not the thing that ships.
 
 Landmarks are sent for the skeleton overlay only. This is the one exception to
 "no pixel data across the bridge" and it is fine — 33 landmarks × 3 floats is

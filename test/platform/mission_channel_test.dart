@@ -166,6 +166,75 @@ void main() {
       expect(event.displacement, closeTo(0.31, 1e-9));
     });
 
+    test('reads the rest of the debug block', () {
+      final event = MissionChannel.decode(<String, Object?>{
+        'type': 'phase',
+        'phase': 'down',
+        'reps': 0,
+        'remaining': 10,
+        'confidence': 0.7,
+        'angle': 118.4,
+        'depth': 0.62,
+        'gates': <String, Object?>{'tracking': true, 'depth': false},
+        'landmarkConfidence': <String, Object?>{'23': 0.91, '25': 0.44},
+        'sideMargin': 0.21,
+      })!;
+
+      expect(event.angle, closeTo(118.4, 1e-9));
+      expect(event.depth, closeTo(0.62, 1e-9));
+      expect(event.gates['tracking'], isTrue);
+      expect(event.gates['depth'], isFalse);
+      expect(event.sideMargin, closeTo(0.21, 1e-9));
+    });
+
+    test('landmark confidence keys arrive as strings and decode to ints', () {
+      // The standard message codec has no integer-keyed map, so native
+      // stringifies. Failing to parse them back would leave the HUD's
+      // confidence table permanently empty on a device and full in tests.
+      final event = MissionChannel.decode(<String, Object?>{
+        'type': 'phase',
+        'landmarkConfidence': <String, Object?>{'23': 0.91, '27': 0.4},
+      })!;
+
+      expect(event.landmarkConfidence[23], closeTo(0.91, 1e-9));
+      expect(event.landmarkConfidence[27], closeTo(0.4, 1e-9));
+    });
+
+    test('a release payload with no debug block decodes to empty, not null', () {
+      // Release builds drop the whole block. The HUD is compiled out there, but
+      // the decoder still runs and must not throw or produce nulls the UI has
+      // to guard.
+      final event = MissionChannel.decode(<String, Object?>{
+        'type': 'phase',
+        'phase': 'down',
+        'reps': 2,
+        'remaining': 8,
+        'confidence': 0.9,
+      })!;
+
+      expect(event.fps, isNull);
+      expect(event.angle, isNull);
+      expect(event.depth, isNull);
+      expect(event.sideMargin, isNull);
+      expect(event.gates, isEmpty);
+      expect(event.landmarkConfidence, isEmpty);
+      expect(event.signals, isEmpty);
+      expect(event.reps, 2, reason: 'the shipping fields still decode');
+    });
+
+    test('junk in the debug maps is dropped, not carried through', () {
+      final event = MissionChannel.decode(<String, Object?>{
+        'type': 'phase',
+        'gates': <Object?, Object?>{'tracking': 'yes', 'depth': true},
+        'landmarkConfidence': <Object?, Object?>{'left-hip': 0.9, '23': 0.5},
+      })!;
+
+      expect(event.gates.containsKey('tracking'), isFalse);
+      expect(event.gates['depth'], isTrue);
+      expect(event.landmarkConfidence.containsKey(23), isTrue);
+      expect(event.landmarkConfidence, hasLength(1));
+    });
+
     test('accepts every documented event type', () {
       for (final type in <String>[
         'phase',

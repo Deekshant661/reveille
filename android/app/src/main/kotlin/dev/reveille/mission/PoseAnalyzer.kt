@@ -94,6 +94,7 @@ class PoseAnalyzer(
         val landmarks = toLandmarks(pose, width, height)
         val frame = PoseFrame(landmarks, System.currentTimeMillis())
         val event = machine.process(frame) ?: return
+        val diag = machine.diagnostics
 
         val type = when {
             event.repCounted && machine.phase == RepPhase.COMPLETE -> "complete"
@@ -112,7 +113,20 @@ class PoseAnalyzer(
                 hint = event.hint,
                 landmarks = flatten(landmarks),
                 fps = measuredFps,
+                angle = diag.primaryAngle,
+                depth = diag.depth,
+                gates = diag.gates,
+                // Landmark indices are stringified here rather than at the
+                // codec: the standard message codec has no integer-keyed map,
+                // and letting it stringify silently on one side only is how a
+                // HUD shows an empty confidence table on device while looking
+                // fine in tests.
+                landmarkConfidence = diag.landmarkConfidence
+                    .mapKeys { (index, _) -> index.toString() },
                 lockedSide = machine.lockedSide?.name?.lowercase(),
+                sideMargin = diag.sideMargin,
+                signals = diag.signals,
+                displacement = diag.displacement,
             ),
             // Rep completions and terminal states are never throttled away.
             force = type == "rep" || type == "complete",
@@ -206,8 +220,20 @@ data class MissionEventPayload(
     val hint: String? = null,
     val landmarks: DoubleArray? = null,
     val fps: Double? = null,
+    val angle: Double? = null,
+    val depth: Double? = null,
+    val gates: Map<String, Boolean> = emptyMap(),
+    val landmarkConfidence: Map<String, Double> = emptyMap(),
     val lockedSide: String? = null,
+    val sideMargin: Double? = null,
+    val signals: Map<String, Double> = emptyMap(),
+    val displacement: Double? = null,
 ) {
+    /**
+     * The debug block is dropped **here**, at the boundary, rather than in the
+     * engine. The engine computes it unconditionally so that what Phase 5 tunes
+     * is what ships; what a release build must not do is send it.
+     */
     fun toMap(includeDebugFields: Boolean): Map<String, Any?> = buildMap {
         put("type", type)
         put("phase", phase)
@@ -218,7 +244,14 @@ data class MissionEventPayload(
         put("landmarks", landmarks?.toList())
         if (includeDebugFields) {
             put("fps", fps)
+            put("angle", angle)
+            put("depth", depth)
+            put("gates", gates)
+            put("landmarkConfidence", landmarkConfidence)
             put("lockedSide", lockedSide)
+            put("sideMargin", sideMargin)
+            put("signals", signals)
+            put("displacement", displacement)
         }
     }
 
@@ -235,7 +268,14 @@ data class MissionEventPayload(
             hint == other.hint &&
             landmarks.contentEqualsOrNull(other.landmarks) &&
             fps == other.fps &&
-            lockedSide == other.lockedSide
+            angle == other.angle &&
+            depth == other.depth &&
+            gates == other.gates &&
+            landmarkConfidence == other.landmarkConfidence &&
+            lockedSide == other.lockedSide &&
+            sideMargin == other.sideMargin &&
+            signals == other.signals &&
+            displacement == other.displacement
     }
 
     override fun hashCode(): Int {

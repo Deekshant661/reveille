@@ -18,7 +18,12 @@ class MissionEvent {
     this.hint,
     this.landmarks = const <double>[],
     this.fps,
+    this.angle,
+    this.depth,
+    this.gates = const <String, bool>{},
+    this.landmarkConfidence = const <int, double>{},
     this.lockedSide,
+    this.sideMargin,
     this.signals = const <String, double>{},
     this.displacement,
   });
@@ -38,9 +43,29 @@ class MissionEvent {
   /// one: 33 landmarks × 3 floats is under 400 bytes.
   final List<double> landmarks;
 
-  /// Debug-only, for the P2-13 tuning HUD.
+  /// Debug-only, for the P2-13 tuning HUD. Absent from release payloads —
+  /// native drops the whole block at the channel boundary.
   final double? fps;
+
+  /// Primary joint angle in degrees: knee for squats, elbow for pushups.
+  final double? angle;
+
+  /// 0..1, where 1.0 is full depth.
+  final double? depth;
+
+  /// Per-gate pass/fail. A gate **absent** from this map does not apply in the
+  /// current phase, which is not the same as failing.
+  final Map<String, bool> gates;
+
+  /// Confidence per required landmark, keyed by landmark index.
+  final Map<int, double> landmarkConfidence;
+
   final String? lockedSide;
+
+  /// Confidence margin between the locked and rejected limb chains. Small
+  /// means a near head-on view, which is a placement problem.
+  final double? sideMargin;
+
   final Map<String, double> signals;
   final double? displacement;
 
@@ -205,7 +230,12 @@ class MissionChannel {
       hint: map['hint'] as String?,
       landmarks: _doubleList(map['landmarks']),
       fps: _double(map['fps']),
+      angle: _double(map['angle']),
+      depth: _double(map['depth']),
+      gates: _boolMap(map['gates']),
+      landmarkConfidence: _indexedDoubleMap(map['landmarkConfidence']),
       lockedSide: map['lockedSide'] as String?,
+      sideMargin: _double(map['sideMargin']),
       signals: _doubleMap(map['signals']),
       displacement: _double(map['displacement']),
     );
@@ -235,6 +265,29 @@ class MissionChannel {
   static List<double> _doubleList(Object? v) {
     if (v is! List) return const <double>[];
     return v.whereType<num>().map((n) => n.toDouble()).toList();
+  }
+
+  static Map<String, bool> _boolMap(Object? v) {
+    if (v is! Map) return const <String, bool>{};
+    final out = <String, bool>{};
+    v.forEach((key, value) {
+      if (key is String && value is bool) out[key] = value;
+    });
+    return out;
+  }
+
+  /// Landmark indices arrive as strings: the standard message codec has no
+  /// integer-keyed map, and silently stringifying on one side only is how a
+  /// HUD ends up showing an empty confidence table on device but a full one in
+  /// tests.
+  static Map<int, double> _indexedDoubleMap(Object? v) {
+    if (v is! Map) return const <int, double>{};
+    final out = <int, double>{};
+    v.forEach((key, value) {
+      final index = key is int ? key : int.tryParse('$key');
+      if (index != null && value is num) out[index] = value.toDouble();
+    });
+    return out;
   }
 
   static Map<String, double> _doubleMap(Object? v) {
