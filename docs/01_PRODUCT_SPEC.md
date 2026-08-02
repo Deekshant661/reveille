@@ -92,7 +92,36 @@ monetisation, cloud backup, accounts, multiple profiles, custom exercises.
 | Battery per 60s mission | < 3% |
 | Release APK size | < 40 MB |
 | Min Android | API 26 (8.0) |
-| Min iOS | 26.0 — AlarmKit requires it |
+| Min iOS | **v1 is Android-only.** See below. |
+
+## Platforms — v1 is Android-only
+
+**iOS is deferred, not cancelled.** The reason is not effort or toolchain; it is
+that the central claim of this product cannot be made true on iOS today.
+
+AlarmKit — the only API that lets a third-party app ring like a real alarm — draws
+its own alert, and that alert's **stop control is system-drawn**: a button before
+iOS 26.1, a slider from 26.1. There is no API to intercept, replace, or condition
+it. An app can add a *secondary* button with a custom action, which is how
+Reveille would open straight to the mission, but it cannot take the stop control
+away.
+
+So on iOS the alarm can always be stopped without doing the reps. "An alarm that
+keeps ringing until you've done your squats" would be false on the App Store
+listing, and the one-line description at the top of this document would be a
+claim the app does not honour. Shipping it would be the same paper promise every
+competitor in this category makes.
+
+The alternative — a foreground-audio alarm that bypasses AlarmKit to regain
+control of the UI — is rejected. `docs/04_BUILD_PLAN.md` P3-2 already forbids the
+`audio` background mode as an alarm workaround; it invites review rejection and
+produces a worse alarm than the one it replaces.
+
+What is already built for iOS stays in the tree: the version gate (P3-4), the
+AlarmKit approach decision with its evidence (P3-1), and the iOS test plan
+(P3-7). When Apple exposes a way to condition the stop control — or when the
+product is willing to be described differently on iOS — the remaining tasks
+P3-2, P3-3, P3-5 and P3-6 pick up from there.
 
 ## Voice and copy
 

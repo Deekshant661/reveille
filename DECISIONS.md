@@ -740,3 +740,52 @@ stated, because the alternative — no iOS — is the larger decision and revers
 it later costs nothing that is being built now.
 
 Reversible: the accounting and the copy, yes. The platform limitation, no.
+
+## 2026-08-02 — [SCOPE] — v1 ships Android-only; iOS deferred, not cancelled
+Decided by the human, recorded here because it changes the product spec.
+
+Options considered:
+- Ship both platforms, with the iOS difference stated in the listing.
+- Ship Android only, defer iOS until the platform allows the promise to hold.
+- Ship iOS with a foreground-audio alarm instead of AlarmKit, to regain control
+  of the alert UI.
+
+Chose: Android only.
+
+**The reason is the claim, not the effort.** AlarmKit is the only API that lets a
+third-party app ring like a real alarm, and it draws its own alert. That alert's
+stop control is **system-drawn** — a button before iOS 26.1, a slider from 26.1 —
+and there is no API to intercept, replace or condition it. An app may add a
+*secondary* button with a custom action, which is how Reveille would open
+straight to the mission, but it cannot take the stop away.
+
+So on iOS the alarm can always be stopped without doing the reps. The one-line
+description of this product — "an alarm that keeps ringing until you've done your
+squats" — would be false on the App Store, and falsely in exactly the way
+`docs/01_PRODUCT_SPEC.md` identifies as the category's core failure: every
+competitor already sells a promise the app does not keep. Shipping a version
+where the promise is unenforceable would make Reveille one of them.
+
+The third option is rejected on its own terms as well as on review risk.
+`docs/04_BUILD_PLAN.md` P3-2 already forbids the `audio` background mode as an
+alarm workaround; it invites rejection, and a foreground-audio alarm is a worse
+alarm than AlarmKit's — it is precisely the "notification you can swipe away"
+that P3-4's gate screen refuses to ship.
+
+This supersedes the P3-1 entry above, which proceeded on the assumption that iOS
+would ship with the difference stated up front. That assumption was flagged at
+the time as the human's call; this is the call. **The earlier entry is left in
+place rather than edited** — it holds the AlarmKit evidence and the plugin-versus-
+bridge reasoning, both of which stay valid for whenever iOS resumes.
+
+Nothing iOS was deleted. P3-1 (evaluation and evidence), P3-4 (version gate, with
+ten tests) and P3-7 (the 24-case test plan) all remain in the tree. P3-2, P3-3,
+P3-5 and P3-6 are marked `DEFERRED-IOS` in `PROGRESS.md`.
+
+`docs/01_PRODUCT_SPEC.md` gained a **Platforms** section stating this, and
+`README.md` lists it under known limitations with the AlarmKit reason given
+rather than a vague "coming later".
+
+Reversible: yes. Everything deferred is additive, and the Dart side is already
+platform-agnostic — the parity fixture and the Kotlin port give a future Swift
+port an executable specification rather than a prose one.

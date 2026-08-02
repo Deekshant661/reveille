@@ -3,6 +3,9 @@
 An alarm that stops when you've done the reps. Free, no ads, no accounts,
 no network permission.
 
+**v1 is Android-only.** iOS is deferred, not cancelled — see the limitations
+below for why.
+
 ## What's in this repo
 
 This is a **seeded specification repo**, not a finished app. It contains:
@@ -36,8 +39,16 @@ claude                     # then paste the prompt from 00_START_HERE.md
 - **Android OEM battery killers** (Xiaomi, Samsung, Huawei, Oppo, Vivo) can kill
   background apps and drop alarms. There is no programmatic fix. We mitigate
   with an onboarding wizard and reconciliation on every foreground.
-- **iOS requires version 26+** because AlarmKit is the first API that lets a
-  third-party app ring like a real alarm. Roughly 1 in 5 iPhones can't run it.
+- **No iOS in v1.** Not a toolchain problem — a product one. AlarmKit is the
+  only API that lets a third-party app ring like a real alarm, and it draws its
+  own alert whose **stop control is system-drawn** (a button before iOS 26.1, a
+  slider from 26.1) with no way to intercept or condition it. An app can add a
+  secondary button that opens the mission, but it cannot take the stop away. So
+  on iOS the alarm can always be stopped without doing the reps, which makes the
+  one-line description of this app false. We would rather ship one platform
+  where the promise holds than two where it does not. The version gate, the
+  AlarmKit evaluation and the iOS test plan are all in the tree for when this
+  changes.
 - **Pushup accuracy is the hard problem.** See `docs/06_PUSHUP_STRATEGY.md`.
   Ships marked beta if it doesn't clear 90% detection in Phase 5.
 - **No light theme.** Deliberate — a light mode is a flashbang at 5am.

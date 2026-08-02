@@ -54,6 +54,11 @@ Claude Code appends one row per completed task. Do not edit by hand.
 | P3-4 | DONE | `lib/platform/ios_version.dart`, `lib/ui/screens/onboarding/ios_gate_screen.dart`, `lib/app.dart`, `test/ui/ios_gate_test.dart` | Gates above the router rather than inside it: on an unsupported OS there is no route worth reaching, and a deep link from a stale alarm registration would otherwise land on the ring screen with no working alarm behind it. An unparseable version string is treated as **supported**, deliberately — a wrongly-gated user cannot use the app at all, while a wrongly-admitted one gets a catchable `PlatformException` from AlarmKit. The screen offers no way through: no "continue anyway", no email capture, no store link, each of which would be a route back to the degraded alarm the build plan forbids. 10 tests, including one asserting no button of any kind exists. **The 200% text-scale test found a real overflow** on the 320×568 screen size these users are on by definition; the screen is now scrollable and centres only when it fits. |
 | P3-7 | DONE | `docs/TEST_PLAN_IOS.md` | 24 cases across firing, the alarm action, camera and layout, each with an empty result cell and a results table. Written not to be run: A5 (fires after a cold reboot with the app never opened), A7/A8 (the iOS half of the P1-7 repeat-loss bug — a repeat must survive an *aborted* occurrence), B5 (a system-UI stop is recorded as an abort so the streak still bites), D3 (the abort control clears the home indicator, since it is the one control that must always be hittable). Says up front that release builds are required and simulators prove nothing here. |
 
+| P3-2 | **DEFERRED-IOS** | — | iOS project config. Deferred with the rest of iOS — see the platform decision in `DECISIONS.md` and `docs/01_PRODUCT_SPEC.md`. Also unverifiable here (no Xcode). The deployment target was already moved to 26.0 in P0-1; what remains is the `Info.plist` camera string from `docs/05_NATIVE_CONTRACTS.md` and confirming no `audio` background mode. |
+| P3-3 | **DEFERRED-IOS** | — | AlarmKit Swift bridge. Deferred with the rest of iOS. P3-1's evidence and its choice of a hand-written bridge over `flutter_alarmkit` stand and are still the right starting point. **When it is picked up, the bridge must carry `repeatDays`**, or iOS ships the alarm-loss bug Android fixed in P1-7 — that remains the highest-risk item in the deferred work. |
+| P3-5 | **DEFERRED-IOS** | — | Swift mission engine (AVFoundation → MediaPipe → Swift port of the rep state machine). Deferred with the rest of iOS. `test/fixtures/rep_parity.json` and the Kotlin port that matches it are both done and green, so whenever this is picked up the port has an executable specification waiting for it rather than a prose description. |
+| P3-6 | **DEFERRED-IOS** | — | iOS parity sweep. Deferred with the rest of iOS. Nothing about the Dart widget tree is iOS-specific, so this is a sweep to run rather than code to write. |
+
 ## Seed coverage against the build plan
 
 What the seeded code already delivers, and what each task still owes. "Partial"
@@ -77,12 +82,7 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 ## STOPPING POINT
 
-**Phase 2 is complete.** P3-1, P3-4 and P3-7 are done. Resume at **P3-2**, and
-expect to write P3-2, P3-3, P3-5 and P3-6 without being able to verify any of
-them — **there is no Xcode on this machine**, only Command Line Tools, so
-`flutter build ios`, `swift test` and the simulator sweep all fail before they
-start. Write the Swift, mark the row `BLOCKED-TECHNICAL`, move on. Phase 3 (iOS) and
-Phase 4 remain untouched.
+Resume at **P4-1**.
 
 **Green:** 835 Dart tests, 54 Kotlin, `bash tool/verify.sh` exit 0. Debug and
 release APKs build.
@@ -90,22 +90,14 @@ release APKs build.
 **Done:** Phase S, Phase 0, Phase 1, all of Phase 2 (P2-14's three device measurements excepted), and P2-17 (pulled forward
 before the Kotlin port so the port was written once against a settled shape).
 
-**BLOCKED-TECHNICAL — no Xcode.** `xcode-select` points at
-`/Library/Developer/CommandLineTools`. Every Phase 3 verification that compiles
-or runs Swift is unreachable here: P3-2 (`flutter build ios --no-codesign`),
-P3-3 (bridge compiles + id bookkeeping tests), P3-5 (Swift parity run), P3-6
-(simulator sweep). Install Xcode 26+ and re-run those four.
-
-**iOS cannot fully enforce the product's central promise.** AlarmKit draws its
-own alert and its stop control is system-drawn — a button before 26.1, a slider
-from 26.1 — with no API to intercept it. So on iOS the alarm *can* be stopped
-without doing the reps, and `docs/01_PRODUCT_SPEC.md` is not achievable there as
-written. Mitigations chosen and logged in `DECISIONS.md`: the custom secondary
-button opens straight to the mission so that is the path of least resistance,
-and a system-UI stop is recorded as an **aborted** session so the streak still
-breaks. **Whether iOS ships at all given this is a product call for the human**
-— Phase 3 proceeds assuming it ships with the difference stated up front, since
-that is the reversible assumption.
+**DEFERRED-IOS — P3-2, P3-3, P3-5, P3-6.** v1 ships Android-only. Not a
+toolchain call: AlarmKit's stop control is system-drawn and cannot be
+intercepted, so the product's central claim is unenforceable on iOS and the
+store listing would be false. Full reasoning in `DECISIONS.md` and
+`docs/01_PRODUCT_SPEC.md`. Nothing iOS was deleted — P3-1 (the AlarmKit
+evaluation), P3-4 (the version gate, with tests) and P3-7 (the test plan) all
+stay in the tree. Picking iOS back up also needs **Xcode 26+ and an Apple
+Developer account**, neither of which is on this machine.
 
 **BLOCKED-DEVICE:** the camera runtime — preview surface, real FPS, CameraX
 bind — and **P2-14's three measurements** (sustained FPS, 60s battery delta,
@@ -115,8 +107,8 @@ result cells empty on purpose. Carried to P5-5.
 **Two items for human review, both in `DECISIONS.md`:**
 1. `rust` changed `#C4573F` → `#D17D6A` (P1-16): the original failed the design
    system's own 4.5:1 floor on all three surfaces and is used only as text.
-2. P3-3's Swift bridge **must** carry `repeatDays`, or iOS ships the alarm-loss
-   bug Android fixed in P1-7.
+2. P3-3's Swift bridge **must** carry `repeatDays` whenever iOS is picked back
+   up, or it ships the alarm-loss bug Android fixed in P1-7.
 
 **Gotchas that cost real time — do not rediscover:**
 - Widget tests use `FakeAlarmRepository`, not Drift; Drift's cleanup timer never
