@@ -58,7 +58,7 @@ void main() {
     });
 
     testWidgets('shows the full target before the first rep', (tester) async {
-      await pumpMission(tester);
+      await pumpMission(tester, e: event());
 
       expect(find.text('20'), findsOneWidget);
     });
@@ -133,7 +133,7 @@ void main() {
 
   group('the skeleton overlay', () {
     testWidgets('is absent before any landmarks arrive', (tester) async {
-      await pumpMission(tester);
+      await pumpMission(tester, e: event());
 
       expect(find.byType(SkeletonOverlay), findsNothing);
     });
@@ -166,7 +166,7 @@ void main() {
   group('abort', () {
     testWidgets('fires only after the full hold', (tester) async {
       var aborted = 0;
-      await pumpMission(tester, onAbort: () => aborted++);
+      await pumpMission(tester, e: event(), onAbort: () => aborted++);
 
       final gesture = await tester.startGesture(
         tester.getCenter(find.text(MissionStrings.holdToAbort)),
@@ -185,7 +185,7 @@ void main() {
 
     testWidgets('releasing early aborts nothing', (tester) async {
       var aborted = 0;
-      await pumpMission(tester, onAbort: () => aborted++);
+      await pumpMission(tester, e: event(), onAbort: () => aborted++);
 
       final gesture = await tester.startGesture(
         tester.getCenter(find.text(MissionStrings.holdToAbort)),
@@ -200,11 +200,15 @@ void main() {
   });
 
   group('robustness', () {
-    testWidgets('renders before the first event arrives', (tester) async {
+    testWidgets('shows the framing guide before the first event arrives', (
+      tester,
+    ) async {
+      // Not the counter: "20 to go" before the app can see the user implies
+      // the mission has started. Covered fully in calibration_view_test.
       await pumpMission(tester);
 
       expect(tester.takeException(), isNull);
-      expect(find.text('20'), findsOneWidget);
+      expect(find.text('20'), findsNothing);
     });
 
     testWidgets('survives a truncated landmark list', (tester) async {

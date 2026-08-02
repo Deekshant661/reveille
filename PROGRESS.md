@@ -86,6 +86,7 @@ bind. Code is written and compiles; carried to P2-14 and P5-5.
 - The parity fixture stores coordinates, not angles, and `expectedHints`
   records hint *changes*. Regenerate with
   `dart run tool/generate_parity_fixture.dart`.
+| P2-10 | DONE | `lib/domain/rep/calibration.dart`, `lib/domain/rep/{rep_state_machine,exercise_profile}.dart`, `lib/ui/screens/mission/{calibration_view,mission_screen}.dart`, `android/.../mission/{RepEngine,RepStateMachine}.kt`, `test/domain/calibration_test.dart`, `test/ui/calibration_view_test.dart` | **Closes S-3 review item 3**: the hold is now measured in milliseconds, not 45 frames — at the 15 FPS the spec budgets for, the old constant was a three-second hold. Filling silhouette (upright and prone), pushup placement card with named props, and specific guidance per fault. 38 tests: one per guidance state, the transition to counting, and frame-rate independence. Ported to Kotlin in the same commit; **parity fixture passed unchanged**. Two decisions logged — readiness gates on detection rather than geometry, and low light is judged on mean rather than minimum confidence (a well-lit user with feet out of shot was being told to turn a light on). |
 
 ## DEFERRED WORK — pick up when Phase 2 is done
 

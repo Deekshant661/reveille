@@ -1,3 +1,4 @@
+import 'calibration.dart';
 import 'exercise_profile.dart';
 import 'form_validator.dart';
 import 'joint_angle.dart';
@@ -95,7 +96,7 @@ class RepStateMachine {
   RepPhase _phase = RepPhase.idle;
   int _reps = 0;
   int? _descentStartMs;
-  int _stableFrames = 0;
+  late final CalibrationEvaluator _calibration = CalibrationEvaluator(profile);
   double _lastConfidence = 0;
   bool _formBrokenThisRep = false;
   String? _pendingFormHint;
@@ -109,17 +110,19 @@ class RepStateMachine {
   /// that nothing ever emitted.
   double _maxDepthSinceTop = 0;
 
-  static const int _framesForStableCalibration = 45; // ~1.5s at 30fps
-
   RepPhase get phase => _phase;
   int get reps => _reps;
   BodySide? get lockedSide => _sideLock.lockedSide;
+
+  /// 0..1 towards the stable hold, for the framing silhouette. Meaningful only
+  /// while calibrating.
+  double calibrationProgress = 0;
 
   void begin() {
     _phase = RepPhase.calibrating;
     _reps = 0;
     _descentStartMs = null;
-    _stableFrames = 0;
+    _calibration.reset();
     _formBrokenThisRep = false;
     _maxDepthSinceTop = 0;
     _signal.reset();
@@ -129,7 +132,7 @@ class RepStateMachine {
 
   void recalibrate() {
     _phase = RepPhase.calibrating;
-    _stableFrames = 0;
+    _calibration.reset();
     _signal.reset();
   }
 
@@ -142,7 +145,7 @@ class RepStateMachine {
     _lastConfidence = conf;
 
     if (conf < profile.confidenceFloor) {
-      _stableFrames = 0;
+      _calibration.reset();
       // Losing tracking mid-descent invalidates the rep: we cannot know whether
       // full depth was reached, and guessing in the athlete's favour is exactly
       // the false positive we must avoid.
@@ -179,10 +182,10 @@ class RepStateMachine {
   RepEvent? _calibrate(PoseFrame frame) {
     _signal.observe(frame);
 
-    _stableFrames++;
-    if (_stableFrames < _framesForStableCalibration) {
-      return _emit(hint: Hint.getIntoPosition);
-    }
+    final status = _calibration.evaluate(frame);
+    calibrationProgress = status.holdProgress;
+
+    if (!status.ready) return _emit(hint: status.hint);
 
     _signal.calibrate(frame);
     _phase = RepPhase.ready;

@@ -157,6 +157,13 @@ data class ExerciseProfile(
         const val NO_PERSON_CONFIDENCE_CEILING = 0.05
         const val PARTIAL_DESCENT_HINT_FLOOR = 0.35
         const val JACK_ANKLE_SPREAD_RATIO = 1.3
+
+        /** Milliseconds, not frames — see CalibrationEvaluator in Dart. */
+        const val CALIBRATION_HOLD_MS = 1500L
+        const val LOW_LIGHT_CONFIDENCE_CEILING = 0.25
+        const val TOO_CLOSE_BODY_HEIGHT_FRACTION = 0.98
+        const val PRONE_TILT_CEILING_DEGREES = 40.0
+        const val PRONE_MIN_HEIGHT_FRACTION = 0.12
         const val PUSHUP_FULL_DISPLACEMENT_TORSO_FRACTION = 0.45
         const val PUSHUP_SIGNAL_DISAGREEMENT_LIMIT = 0.45
 

@@ -130,6 +130,30 @@ const partialDescentHintFloor = 0.35;
 /// from the camera the athlete stands.
 const jackAnkleSpreadRatio = 1.3;
 
+/// How long a stable, fully-detected position must hold before counting
+/// starts. Milliseconds, not frames — the seeded version counted 45 frames and
+/// assumed 30fps, which becomes a three-second hold at the 15fps the product
+/// spec actually budgets for on Redmi-class hardware.
+const calibrationHoldMs = 1500;
+
+/// Below this confidence the room is too dark to trust the detector at all,
+/// as distinct from a person simply being out of shot. Different fix, so a
+/// different hint.
+const lowLightConfidenceCeiling = 0.25;
+
+/// A body filling more than this fraction of frame height, with landmarks
+/// dropping out, is too close rather than out of position.
+const tooCloseBodyHeightFraction = 0.98;
+
+/// Beyond this many degrees off horizontal, a shoulder-hip line is not a prone
+/// body — they are still standing, or the phone is on its side.
+const proneTiltCeilingDegrees = 40.0;
+
+/// A prone body viewed from a sensible height fills at least this much frame.
+/// Below it the phone is flat on the floor and the body is foreshortened, the
+/// placement docs/06_PUSHUP_STRATEGY.md identifies as the main accuracy lever.
+const proneMinHeightFraction = 0.12;
+
 const pushupFullDisplacementTorsoFraction = 0.45;
 
 /// How far the elbow-flexion and shoulder-displacement depths may diverge

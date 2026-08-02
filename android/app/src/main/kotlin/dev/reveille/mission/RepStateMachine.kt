@@ -183,6 +183,155 @@ class SignalFusion(
     }
 }
 
+
+/** Port of `lib/domain/rep/calibration.dart`. */
+data class CalibrationStatus(
+    val ready: Boolean,
+    val holdProgress: Double,
+    val hint: String? = null,
+)
+
+/**
+ * Decides whether the athlete is framed well enough to start counting.
+ *
+ * The hold is measured in **milliseconds**, not frames. The seeded version
+ * counted 45 frames assuming 30fps; at the 15fps this app budgets for on
+ * Redmi-class hardware that silently became a three-second hold.
+ */
+class CalibrationEvaluator(private val profile: ExerciseProfile) {
+
+    private var stableSinceMs: Long? = null
+
+    fun reset() {
+        stableSinceMs = null
+    }
+
+    fun evaluate(frame: PoseFrame): CalibrationStatus {
+        val hint = fault(frame)
+
+        if (hint != null) {
+            stableSinceMs = null
+            return CalibrationStatus(false, 0.0, hint)
+        }
+
+        if (stableSinceMs == null) stableSinceMs = frame.timestampMs
+        val held = frame.timestampMs - stableSinceMs!!
+
+        if (held >= ExerciseProfile.CALIBRATION_HOLD_MS) {
+            return CalibrationStatus(true, 1.0)
+        }
+
+        return CalibrationStatus(
+            ready = false,
+            holdProgress = (held.toDouble() / ExerciseProfile.CALIBRATION_HOLD_MS)
+                .coerceIn(0.0, 1.0),
+            hint = Hint.GET_INTO_POSITION,
+        )
+    }
+
+    private fun fault(frame: PoseFrame): String? {
+        val lowest = frame.minConfidence(profile.requiredLandmarks)
+        if (lowest <= ExerciseProfile.NO_PERSON_CONFIDENCE_CEILING) {
+            return Hint.NO_PERSON
+        }
+
+        // Mean, not minimum: a dark room drags every landmark down together, a
+        // single occluded ankle drags one. Using the minimum told a well-lit
+        // user with their feet out of shot to turn a light on.
+        if (meanConfidence(frame) < ExerciseProfile.LOW_LIGHT_CONFIDENCE_CEILING) {
+            return Hint.LOW_LIGHT
+        }
+
+        return if (profile.usesSignalFusion) pushupFault(frame)
+        else uprightFault(frame)
+    }
+
+    private fun meanConfidence(frame: PoseFrame): Double {
+        var total = 0.0
+        for (i in profile.requiredLandmarks) total += frame[i].confidence
+        return total / profile.requiredLandmarks.size
+    }
+
+    private fun uprightFault(frame: PoseFrame): String? {
+        val missing = lowConfidenceLandmarks(frame)
+        if (missing.isEmpty()) return null
+
+        if (missing.contains(Lm.LEFT_ANKLE) || missing.contains(Lm.RIGHT_ANKLE)) {
+            return Hint.FEET_NOT_IN_FRAME
+        }
+
+        val height = bodyHeightFraction(frame)
+        if (height != null &&
+            height > ExerciseProfile.TOO_CLOSE_BODY_HEIGHT_FRACTION
+        ) {
+            return Hint.FEET_NOT_IN_FRAME
+        }
+
+        return Hint.OUT_OF_FRAME
+    }
+
+    private fun pushupFault(frame: PoseFrame): String? {
+        val missing = lowConfidenceLandmarks(frame)
+        if (missing.isNotEmpty()) {
+            val anklesRequired =
+                profile.requiredLandmarks.contains(Lm.LEFT_ANKLE) ||
+                    profile.requiredLandmarks.contains(Lm.RIGHT_ANKLE)
+            val feetMissing = anklesRequired &&
+                (missing.contains(Lm.LEFT_ANKLE) || missing.contains(Lm.RIGHT_ANKLE))
+            return if (feetMissing) Hint.FEET_NOT_IN_FRAME else Hint.OUT_OF_FRAME
+        }
+
+        val tilt = shoulderHipTiltDegrees(frame) ?: return Hint.OUT_OF_FRAME
+        if (tilt > ExerciseProfile.PRONE_TILT_CEILING_DEGREES) {
+            return Hint.GET_INTO_POSITION
+        }
+
+        val height = bodyHeightFraction(frame)
+        if (height != null && height < ExerciseProfile.PRONE_MIN_HEIGHT_FRACTION) {
+            return Hint.PHONE_TOO_LOW
+        }
+
+        return null
+    }
+
+    private fun lowConfidenceLandmarks(frame: PoseFrame): List<Int> =
+        profile.requiredLandmarks.filter {
+            frame[it].confidence < profile.confidenceFloor
+        }
+
+    private fun bodyHeightFraction(frame: PoseFrame): Double? {
+        var top = 1.0
+        var bottom = 0.0
+        var seen = 0
+
+        for (i in profile.requiredLandmarks) {
+            val lm = frame[i]
+            if (lm.confidence < profile.confidenceFloor) continue
+            if (lm.y < top) top = lm.y
+            if (lm.y > bottom) bottom = lm.y
+            seen++
+        }
+
+        if (seen < 2) return null
+        return bottom - top
+    }
+
+    private fun shoulderHipTiltDegrees(frame: PoseFrame): Double? {
+        val shoulder = midpointOf(frame[Lm.LEFT_SHOULDER], frame[Lm.RIGHT_SHOULDER])
+        val hip = midpointOf(frame[Lm.LEFT_HIP], frame[Lm.RIGHT_HIP])
+        val horizontal = Landmark(hip.x + 1, hip.y, 1.0)
+
+        val angle = angleAt(shoulder, hip, horizontal) ?: return null
+        return if (angle > 90) 180 - angle else angle
+    }
+
+    private fun midpointOf(a: Landmark, b: Landmark) = Landmark(
+        (a.x + b.x) / 2,
+        (a.y + b.y) / 2,
+        min(a.confidence, b.confidence),
+    )
+}
+
 /** Port of `FormVerdict`. */
 data class FormVerdict(val hint: String? = null, val measured: Double? = null)
 
@@ -379,7 +528,11 @@ class RepStateMachine(
     private var currentPhase = RepPhase.IDLE
     private var repCount = 0
     private var descentStartMs: Long? = null
-    private var stableFrames = 0
+    private val calibration = CalibrationEvaluator(profile)
+
+    /** 0..1 towards the stable hold, for the framing silhouette. */
+    var calibrationProgress = 0.0
+        private set
     private var lastConfidence = 0.0
     private var formBrokenThisRep = false
     private var pendingFormHint: String? = null
@@ -393,7 +546,7 @@ class RepStateMachine(
         currentPhase = RepPhase.CALIBRATING
         repCount = 0
         descentStartMs = null
-        stableFrames = 0
+        calibration.reset()
         formBrokenThisRep = false
         maxDepthSinceTop = 0.0
         signal.reset()
@@ -405,7 +558,7 @@ class RepStateMachine(
 
     fun recalibrate() {
         currentPhase = RepPhase.CALIBRATING
-        stableFrames = 0
+        calibration.reset()
         signal.reset()
     }
 
@@ -420,7 +573,7 @@ class RepStateMachine(
         lastConfidence = conf
 
         if (conf < profile.confidenceFloor) {
-            stableFrames = 0
+            calibration.reset()
             if (currentPhase == RepPhase.DOWN) {
                 currentPhase = RepPhase.READY
                 descentStartMs = null
@@ -446,10 +599,10 @@ class RepStateMachine(
     private fun calibrate(frame: PoseFrame): RepEvent? {
         signal.observe(frame)
 
-        stableFrames++
-        if (stableFrames < FRAMES_FOR_STABLE_CALIBRATION) {
-            return emit(hint = Hint.GET_INTO_POSITION)
-        }
+        val status = calibration.evaluate(frame)
+        calibrationProgress = status.holdProgress
+
+        if (!status.ready) return emit(hint = status.hint)
 
         signal.calibrate(frame)
         currentPhase = RepPhase.READY
@@ -538,8 +691,4 @@ class RepStateMachine(
             repCounted = repCounted,
         )
 
-    private companion object {
-        /** ~1.5s at 30fps, matching the Dart constant exactly. */
-        const val FRAMES_FOR_STABLE_CALIBRATION = 45
-    }
 }

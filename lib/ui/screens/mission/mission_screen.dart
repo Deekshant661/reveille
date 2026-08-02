@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../l10n/strings.dart';
+import '../../../domain/models/mission.dart';
+import '../../../domain/rep/rep_state_machine.dart' show RepPhase;
 import '../../../platform/mission_channel.dart';
 import '../../../platform/mission_preview_view.dart';
 import '../../theme/colors.dart';
@@ -13,6 +15,7 @@ import '../../widgets/scrim_overlay.dart';
 import '../../widgets/skeleton_overlay.dart';
 import '../../widgets/tally.dart';
 import '../../widgets/utility_label.dart';
+import 'calibration_view.dart';
 
 /// The mission: camera, count, tally, form hint, abort.
 ///
@@ -30,6 +33,8 @@ class MissionScreen extends StatelessWidget {
     required this.repTarget,
     required this.onAbort,
     super.key,
+    this.exercise = ExerciseType.squat,
+    this.calibrationProgress = 0,
     this.confidenceFloor = 0.5,
     this.sessionSeed = 0,
     this.abortHold = Motion.abortHold,
@@ -40,9 +45,19 @@ class MissionScreen extends StatelessWidget {
 
   final int repTarget;
   final VoidCallback onAbort;
+  final ExerciseType exercise;
+
+  /// 0..1 towards the stable hold, while calibrating.
+  final double calibrationProgress;
   final double confidenceFloor;
   final int sessionSeed;
   final Duration abortHold;
+
+  /// Calibration owns the screen until the engine says counting has begun.
+  /// Showing a rep counter reading "20 to go" while the app cannot yet see the
+  /// user would be actively misleading — it implies the mission has started.
+  bool get _calibrating =>
+      event == null || event!.phase == RepPhase.calibrating;
 
   int get _completed => event?.reps ?? 0;
   int get _remaining => (repTarget - _completed).clamp(0, repTarget);
@@ -68,49 +83,56 @@ class MissionScreen extends StatelessWidget {
 
           const ScrimOverlay(),
 
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(Space.s5),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  const Spacer(),
-                  _Counter(remaining: _remaining),
-                  const Spacer(),
-                  SizedBox(
-                    height: Space.s8,
-                    child: Tally(
-                      completed: _completed,
-                      target: repTarget,
-                      seed: sessionSeed,
+          if (_calibrating)
+            CalibrationView(
+              exercise: exercise,
+              holdProgress: calibrationProgress,
+              hint: event?.hint,
+            )
+          else
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(Space.s5),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    const Spacer(),
+                    _Counter(remaining: _remaining),
+                    const Spacer(),
+                    SizedBox(
+                      height: Space.s8,
+                      child: Tally(
+                        completed: _completed,
+                        target: repTarget,
+                        seed: sessionSeed,
+                      ),
                     ),
-                  ),
-                  const Gap.s4(),
-                  // Reserved height: a hint appearing and vanishing must not
-                  // shift the tally and the abort control under the user's
-                  // finger mid-rep.
-                  SizedBox(
-                    height: Space.s6,
-                    child: hint == null
-                        ? null
-                        : Text(
-                            hint,
-                            textAlign: TextAlign.center,
-                            style: ReveilleType.body.copyWith(
-                              color: colors.sodium,
+                    const Gap.s4(),
+                    // Reserved height: a hint appearing and vanishing must not
+                    // shift the tally and the abort control under the user's
+                    // finger mid-rep.
+                    SizedBox(
+                      height: Space.s6,
+                      child: hint == null
+                          ? null
+                          : Text(
+                              hint,
+                              textAlign: TextAlign.center,
+                              style: ReveilleType.body.copyWith(
+                                color: colors.sodium,
+                              ),
                             ),
-                          ),
-                  ),
-                  const Gap.s2(),
-                  HoldToConfirm(
-                    label: MissionStrings.holdToAbort,
-                    duration: abortHold,
-                    onConfirmed: onAbort,
-                  ),
-                ],
+                    ),
+                    const Gap.s2(),
+                    HoldToConfirm(
+                      label: MissionStrings.holdToAbort,
+                      duration: abortHold,
+                      onConfirmed: onAbort,
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

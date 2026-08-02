@@ -11,6 +11,54 @@ Reversible: yes/no
 
 ---
 
+## 2026-08-02 — P2-10 — Calibration gates on full-body *detection*, not on body geometry
+Options considered:
+- Gate readiness on the geometric framing checks too (body height fraction,
+  distance) as well as landmark confidence.
+- Gate on required-landmark confidence only, and use geometry to choose *which*
+  hint to show.
+
+Chose: the second. The first was implemented, and it broke 37 existing tests
+because the synthetic poses do not fill a realistic share of the frame. That
+could have been dismissed as bad fixtures, but it pointed at something real:
+body-height is a proxy for distance, not a fact about whether the joints are
+visible. A user standing slightly closer than expected, with every landmark
+tracked perfectly, would have been refused a start. Refusing to begin while we
+*can* see them is the one failure this screen must not have — the alarm is
+ringing and the only way to silence it is to complete the mission.
+
+The profile already names the landmarks counting depends on, so
+"all required landmarks above the confidence floor" **is** the correct
+definition of "the full body is in frame" for that exercise.
+
+Geometry still earns its place, just not as a gate: it picks between
+`feet_not_in_frame` and `out_of_frame`, and for pushups it enforces the prone
+tilt band and the `phone_too_low` case that docs/06_PUSHUP_STRATEGY.md
+identifies as the main accuracy lever. Placement enforcement for pushups is
+explicitly demanded by that doc, so it does gate there.
+
+Also fixed while writing the tests: low light was judged on the *minimum*
+landmark confidence, so a well-lit user with their feet out of shot was told to
+turn a light on. It is judged on the mean now — a dark room drags every
+landmark down together, a single occluded ankle drags one.
+
+Reversible: yes.
+
+## 2026-08-02 — P2-10 — Closes S-3 review item 3: calibration is timed, not frame-counted
+The seeded gate was `45 frames`, commented "~1.5s at 30fps". The product spec
+budgets for ≥15 FPS on Redmi-class hardware running the accurate pose model,
+where that same constant is a **three-second** hold. Someone standing still for
+three seconds at 5am concludes the app is broken.
+
+It now measures `frame.timestampMs`, which was already carried on every frame
+for exactly this reason. A test asserts ten frames spanning 1.5s and fifty
+frames spanning 1.5s behave identically.
+
+The parity fixture passed unchanged through the switch, and the Kotlin port was
+updated in the same commit so the two cannot drift.
+
+Reversible: no reason to.
+
 ## 2026-08-02 — P2-17 pulled forward — Structural work scheduled after a port is done before it
 Options considered:
 - Follow the build plan's order: port to Kotlin at P2-7, unify the Dart
