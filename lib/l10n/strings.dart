@@ -437,6 +437,85 @@ abstract final class SettingsStrings {
   static const String licences = 'Open source licences';
 }
 
+/// The privacy policy, rendered in-app under Settings.
+///
+/// Copy lives here rather than in an asset for two reasons. It is user-facing
+/// text, which `CLAUDE.md` requires be centralised; and it must be readable
+/// with **no network permission and no hosting**, which rules out the usual
+/// "link to our website" approach that every other app in this category uses.
+///
+/// `docs/PRIVACY_POLICY.md` carries the same text for the Play Console's
+/// policy-URL field, and `test/docs/privacy_policy_test.dart` asserts the two
+/// do not drift. A policy that says one thing in the store and another in the
+/// app is worse than either.
+abstract final class PrivacyStrings {
+  static const String title = 'Privacy policy';
+
+  /// Screen-reader label for the back control. Not visible text, but a
+  /// screen-reader user hears it, so it belongs here with the rest of the copy.
+  static const String back = 'Back';
+
+  static const String updated = 'Last updated 2 August 2026';
+
+  static const String summary =
+      'Reveille collects nothing, sends nothing, and has no way to do either. '
+      'This page explains what that means in practice.';
+
+  static const String noNetworkHeading = 'It cannot reach the internet';
+  static const String noNetworkBody =
+      'Reveille does not request the internet permission on Android. This is '
+      'not a promise about how we behave — it is a restriction the operating '
+      'system enforces on the app. Without that permission there is no network '
+      'access to misuse, no server to send anything to, and no way for a '
+      'future update to quietly start collecting data without you seeing the '
+      'permission change.';
+
+  static const String cameraHeading = 'The camera';
+  static const String cameraBody =
+      'The camera runs only while an alarm is ringing and you are doing reps, '
+      'and the preview is on screen the whole time it is on. Frames are '
+      'analysed as they arrive and immediately discarded. Nothing is written '
+      'to storage — not to a file, not to the photo library, not to a cache, '
+      'not to a temporary file. The only thing taken from a frame is the '
+      'position of your joints, as numbers, held in memory long enough to '
+      'count a rep.';
+
+  static const String storageHeading = 'What is stored on your phone';
+  static const String storageBody =
+      'Your alarms, your settings, and a history of completed sessions — the '
+      'exercise, the rep count, how long it took, and whether you finished. '
+      'These live in an encrypted database on this device. They are used for '
+      'the stats screen and nothing else.';
+
+  static const String noAccountsHeading = 'No accounts, no third parties';
+  static const String noAccountsBody =
+      'There is no sign-up and no login, because there is nothing to sign in '
+      'to. No analytics, no crash reporting, no advertising, and no software '
+      'from any other company that reports back to it.';
+
+  static const String deletionHeading = 'Deleting your data';
+  static const String deletionBody =
+      'Uninstall the app. Everything goes with it. There is no copy anywhere '
+      'else, so there is nothing to request and nobody to ask.';
+
+  static const String contactHeading = 'Changes and contact';
+  static const String contactBody =
+      'If a future version ever collects anything, this page will say so '
+      'before that version ships, and the app would have to request the '
+      'internet permission — which you would be asked to approve.';
+
+  /// Every section in order, so the screen and the exported document cannot
+  /// disagree about what the policy contains.
+  static const List<(String, String)> sections = <(String, String)>[
+    (noNetworkHeading, noNetworkBody),
+    (cameraHeading, cameraBody),
+    (storageHeading, storageBody),
+    (noAccountsHeading, noAccountsBody),
+    (deletionHeading, deletionBody),
+    (contactHeading, contactBody),
+  ];
+}
+
 /// Stats and streaks.
 abstract final class StatsStrings {
   static const String title = 'Stats';

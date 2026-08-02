@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reveille/data/providers.dart';
 import 'package:reveille/domain/models/alarm.dart';
 import 'package:reveille/domain/ports/alarm_repository.dart';
+import 'package:reveille/domain/ports/settings_repository.dart';
+import 'package:reveille/router.dart';
 import 'package:reveille/ui/theme/theme.dart';
 
 /// An in-memory [AlarmRepository] for widget tests.
@@ -90,12 +92,43 @@ class FakeAlarmRepository implements AlarmRepository {
   }
 }
 
-/// Test scaffolding: a fake repository plus the providers wired to it.
+/// An in-memory [SettingsRepository], for the same reason as
+/// [FakeAlarmRepository]: the real one is Drift-backed, and Drift's cleanup
+/// timer never advances inside `testWidgets`' FakeAsync zone.
+class FakeSettingsRepository implements SettingsRepository {
+  FakeSettingsRepository([this._settings = const AppSettings()]);
+
+  AppSettings _settings;
+  final StreamController<AppSettings> _controller =
+      StreamController<AppSettings>.broadcast();
+
+  AppSettings get current => _settings;
+
+  void dispose() => unawaited(_controller.close());
+
+  @override
+  Stream<AppSettings> watch() async* {
+    yield _settings;
+    yield* _controller.stream;
+  }
+
+  @override
+  Future<AppSettings> get() async => _settings;
+
+  @override
+  Future<void> save(AppSettings settings) async {
+    _settings = settings;
+    if (!_controller.isClosed) _controller.add(settings);
+  }
+}
+
+/// Test scaffolding: fake repositories plus the providers wired to them.
 class AppHarness {
   AppHarness([List<Alarm> initial = const <Alarm>[]])
     : repository = FakeAlarmRepository(initial);
 
   final FakeAlarmRepository repository;
+  final FakeSettingsRepository settings = FakeSettingsRepository();
 
   /// Wraps [child] in a ProviderScope bound to this harness.
   ///
@@ -103,11 +136,48 @@ class AppHarness {
   /// Riverpod's `Override` type is not part of its public API and so cannot be
   /// named in a signature.
   Widget wrap(Widget child) => ProviderScope(
-    overrides: [alarmRepositoryProvider.overrideWithValue(repository)],
+    overrides: [
+      alarmRepositoryProvider.overrideWithValue(repository),
+      settingsRepositoryProvider.overrideWithValue(settings),
+    ],
     child: child,
   );
 
-  void dispose() => repository.dispose();
+  void dispose() {
+    repository.dispose();
+    settings.dispose();
+  }
+}
+
+/// Pumps the **real router** at [initialLocation], backed by fake repositories.
+///
+/// The difference from [pumpWithHarness] matters: that one proves a screen
+/// renders and its callbacks fire, this one proves the callbacks are wired to
+/// routes that exist. A button that fires into an unregistered route looks
+/// correct in a widget test and does nothing in the app.
+Future<void> pumpRouted(
+  WidgetTester tester, {
+  required String initialLocation,
+  AppHarness? harness,
+  Size? surfaceSize,
+}) async {
+  final h = harness ?? AppHarness();
+  if (harness == null) addTearDown(h.dispose);
+
+  if (surfaceSize != null) {
+    await tester.binding.setSurfaceSize(surfaceSize);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+  }
+
+  await tester.pumpWidget(
+    h.wrap(
+      MaterialApp.router(
+        theme: buildReveilleTheme(),
+        routerConfig: buildRouter(initialLocation: initialLocation),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
 }
 
 /// Pumps [child] inside a ProviderScope backed by [harness] and the real theme.

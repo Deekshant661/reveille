@@ -12,6 +12,8 @@ import 'platform/alarm_channel.dart';
 import 'ui/format.dart';
 import 'ui/screens/alarm_list/alarm_list_screen.dart';
 import 'ui/screens/debug/corpus_route.dart';
+import 'ui/screens/settings/privacy_policy_screen.dart';
+import 'ui/screens/settings/settings_route.dart';
 import 'ui/screens/ring/ring_screen.dart';
 
 /// Route paths, in one place so the Kotlin side and the Dart side cannot drift.
@@ -25,6 +27,7 @@ abstract final class Routes {
   static const String ring = '/ring';
   static const String mission = '/mission';
   static const String settings = '/settings';
+  static const String privacyPolicy = '/settings/privacy';
   static const String stats = '/stats';
   static const String onboarding = '/onboarding';
 
@@ -46,7 +49,8 @@ GoRouter buildRouter({String initialLocation = Routes.alarmList}) => GoRouter(
   routes: <RouteBase>[
     GoRoute(
       path: Routes.alarmList,
-      builder: (context, state) => const AlarmListScreen(),
+      builder: (context, state) =>
+          AlarmListScreen(onOpenSettings: () => context.push(Routes.settings)),
     ),
     // `kReleaseMode` is a const, so this entry and everything it can reach are
     // removed from a release binary rather than merely unreachable. The corpus
@@ -58,6 +62,15 @@ GoRouter buildRouter({String initialLocation = Routes.alarmList}) => GoRouter(
         path: Routes.corpus,
         builder: (context, state) => const CorpusRoute(),
       ),
+    GoRoute(
+      path: Routes.settings,
+      builder: (context, state) => const SettingsRoute(),
+    ),
+    GoRoute(
+      path: Routes.privacyPolicy,
+      builder: (context, state) =>
+          PrivacyPolicyScreen(onBack: () => context.pop()),
+    ),
     GoRoute(
       path: '${Routes.ring}/:id',
       builder: (context, state) {
