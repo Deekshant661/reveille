@@ -83,19 +83,21 @@ class MissionScreen extends StatelessWidget {
 
           const ScrimOverlay(),
 
-          if (_calibrating)
-            CalibrationView(
-              exercise: exercise,
-              holdProgress: calibrationProgress,
-              hint: event?.hint,
-            )
-          else
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(Space.s5),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(Space.s5),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  if (_calibrating)
+                    Expanded(
+                      child: CalibrationView(
+                        exercise: exercise,
+                        holdProgress: calibrationProgress,
+                        hint: event?.hint,
+                      ),
+                    )
+                  else ...<Widget>[
                     const Spacer(),
                     _Counter(remaining: _remaining),
                     const Spacer(),
@@ -123,16 +125,23 @@ class MissionScreen extends StatelessWidget {
                               ),
                             ),
                     ),
-                    const Gap.s2(),
-                    HoldToConfirm(
-                      label: MissionStrings.holdToAbort,
-                      duration: abortHold,
-                      onConfirmed: onAbort,
-                    ),
                   ],
-                ),
+                  const Gap.s2(),
+                  // Outside the calibrating/counting branch on purpose. The
+                  // abort is a safety control, and calibration is exactly when
+                  // it is most needed: if the camera cannot see the user, the
+                  // mission never starts and this is the only way out of a
+                  // ringing alarm. Hiding it here would have made the one
+                  // unrecoverable state the one with no escape.
+                  HoldToConfirm(
+                    label: MissionStrings.holdToAbort,
+                    duration: abortHold,
+                    onConfirmed: onAbort,
+                  ),
+                ],
               ),
             ),
+          ),
         ],
       ),
     );

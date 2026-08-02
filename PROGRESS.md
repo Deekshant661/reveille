@@ -35,6 +35,8 @@ Claude Code appends one row per completed task. Do not edit by hand.
 | P2-10 | DONE | `lib/domain/rep/calibration.dart`, `lib/domain/rep/{rep_state_machine,exercise_profile}.dart`, `lib/ui/screens/mission/{calibration_view,mission_screen}.dart`, `android/.../mission/{RepEngine,RepStateMachine}.kt`, `test/domain/calibration_test.dart`, `test/ui/calibration_view_test.dart` | **Closes S-3 review item 3**: the hold is now measured in milliseconds, not 45 frames — at the 15 FPS the spec budgets for, the old constant was a three-second hold. Filling silhouette (upright and prone), pushup placement card with named props, and specific guidance per fault. 38 tests: one per guidance state, the transition to counting, and frame-rate independence. Ported to Kotlin in the same commit; **parity fixture passed unchanged**. Two decisions logged — readiness gates on detection rather than geometry, and low light is judged on mean rather than minimum confidence (a well-lit user with feet out of shot was being told to turn a light on). |
 | P2-11 | DONE | `lib/data/mission_controller.dart`, `lib/ui/screens/mission/mission_summary.dart`, `lib/ui/theme/motion.dart`, `test/data/mission_controller_test.dart`, `test/ui/mission_summary_test.dart` | Teardown is one path for **every** exit — completed, aborted, engine failure — ordered by what a failure costs: stop the engine (a bound camera keeps the OS privacy indicator lit), then dismiss the alarm (skipping it leaves the alarm ringing with no UI to stop it), then persist the session (the only step whose failure costs nothing but a stats row). Every step runs even if an earlier one throws; teardown that gives up halfway is how a camera stays on. `MissionEnding` reports the three outcomes as **separate flags** rather than one "cleaned up" boolean, because Phase 5 needs to know which one failed. 33 tests: the build plan's verification is the parameterised group asserting `dismiss` and `stop` on all three outcomes, plus partial-failure cases. The summary auto-dismisses after 4s or on tap, with a re-entrancy guard — the caller pops a route and popping twice takes the screen underneath with it. |
 
+| P2-12 | DONE | `lib/ui/screens/mission/{mission_screen,calibration_view}.dart`, `test/ui/abort_path_test.dart` | **Found and fixed a safety bug**: the abort control was inside the counting branch, so it did not exist during calibration — the one state where the mission never starts and there is no other way out of a ringing alarm. It is now outside the branch and present in every mission state, including before the first event arrives; `CalibrationView` gave up its own `SafeArea`/padding so the guide and the abort share one column. 12 tests over the whole path: the full ten seconds, an early release cancelling, three short holds leaking no partial credit, reduce-motion not shortening the delay, reachable while calibrating, alarm silenced, session recorded as aborted with the partial count, and the streak broken. The streak assertion took a decision — the aborted day is a hole in the sequence (completing tomorrow restarts at one) rather than an on-the-spot zeroing, which would have put a second contradictory streak rule in the teardown. Both logged in `DECISIONS.md`. |
+
 ## Seed coverage against the build plan
 
 What the seeded code already delivers, and what each task still owes. "Partial"
@@ -58,13 +60,13 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 ## STOPPING POINT
 
-**Resume at P2-12** (abort path). Then P2-13 onward. Phase 3 (iOS) and
+**Resume at P2-13** (tuning HUD). Then P2-14 onward. Phase 3 (iOS) and
 Phase 4 remain untouched.
 
-**Green:** 646 Dart tests, 39 Kotlin, `bash tool/verify.sh` exit 0. Debug and
+**Green:** 658 Dart tests, 39 Kotlin, `bash tool/verify.sh` exit 0. Debug and
 release APKs build.
 
-**Done:** Phase S, Phase 0, Phase 1, P2-1 – P2-11, and P2-17 (pulled forward
+**Done:** Phase S, Phase 0, Phase 1, P2-1 – P2-12, and P2-17 (pulled forward
 before the Kotlin port so the port was written once against a settled shape).
 
 **BLOCKED-DEVICE:** the camera runtime — preview surface, real FPS, CameraX

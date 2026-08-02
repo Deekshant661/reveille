@@ -15,6 +15,10 @@ import '../../widgets/utility_label.dart';
 /// whether the small adjustment they just made helped, and for pushups it is
 /// the only feedback available — you cannot tap a screen from a plank, so
 /// holding the position *is* the confirmation.
+///
+/// Lays out inside whatever the caller gives it — `MissionScreen` owns the
+/// `SafeArea` and padding, because the abort control lives below this view and
+/// the two have to share one column.
 class CalibrationView extends StatelessWidget {
   const CalibrationView({
     required this.exercise,
@@ -38,45 +42,40 @@ class CalibrationView extends StatelessWidget {
     final colors = ReveilleColors.of(context);
     final guidance = HintStrings.of(hint) ?? MissionStrings.getInPosition;
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(Space.s5),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            UtilityLabel(
-              MissionStrings.getInPosition,
-              color: colors.sodium,
-              textAlign: TextAlign.center,
-            ),
-            const Gap.s5(),
-            Expanded(
-              child: Center(
-                child: AspectRatio(
-                  aspectRatio: _isProne ? 1.8 : 0.5,
-                  child: CustomPaint(
-                    painter: SilhouettePainter(
-                      prone: _isProne,
-                      fill: holdProgress,
-                      outline: colors.sodium,
-                      filled: colors.sodium,
-                      complete: colors.moss,
-                    ),
-                    size: Size.infinite,
-                  ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        UtilityLabel(
+          MissionStrings.getInPosition,
+          color: colors.sodium,
+          textAlign: TextAlign.center,
+        ),
+        const Gap.s5(),
+        Expanded(
+          child: Center(
+            child: AspectRatio(
+              aspectRatio: _isProne ? 1.8 : 0.5,
+              child: CustomPaint(
+                painter: SilhouettePainter(
+                  prone: _isProne,
+                  fill: holdProgress,
+                  outline: colors.sodium,
+                  filled: colors.sodium,
+                  complete: colors.moss,
                 ),
+                size: Size.infinite,
               ),
             ),
-            if (_isProne) ...<Widget>[const Gap.s4(), const _PlacementCard()],
-            const Gap.s4(),
-            Text(
-              guidance,
-              textAlign: TextAlign.center,
-              style: ReveilleType.body.copyWith(color: colors.sodium),
-            ),
-          ],
+          ),
         ),
-      ),
+        if (_isProne) ...<Widget>[const Gap.s4(), const _PlacementCard()],
+        const Gap.s4(),
+        Text(
+          guidance,
+          textAlign: TextAlign.center,
+          style: ReveilleType.body.copyWith(color: colors.sodium),
+        ),
+      ],
     );
   }
 }

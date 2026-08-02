@@ -513,3 +513,42 @@ still exactly one hex literal per token and it still lives only in
 `lib/ui/theme/colors.dart`.
 
 Reversible: yes.
+
+## 2026-08-02 — P2-12 — The abort control renders during calibration, not only while counting
+Options considered:
+- Leave it in the counting branch, where the previous layout put it.
+- Hoist it out of the branch so it is present in every mission state.
+
+Chose: hoist it. `docs/01_PRODUCT_SPEC.md` calls the abort a non-negotiable
+safety requirement that is "never hidden and never disabled", and calibration
+was the one state that hid it. That is also the state where it matters most: if
+the camera cannot see the user — a dark room, a badly propped phone, a person
+who cannot get into position — the mission never starts, the rep counter never
+appears, and there was no way out of a ringing alarm short of a reboot. The one
+unrecoverable state was the one with no escape.
+
+`CalibrationView` lost its own `SafeArea` and padding as a consequence:
+`MissionScreen` now owns them, because the guide and the abort share one column.
+
+Reversible: yes.
+
+## 2026-08-02 — P2-12 — An abort breaks the run but does not zero the displayed streak the same day
+Options considered:
+- Zero the streak the moment an abort is recorded.
+- Keep `currentStreak`'s existing same-day grace and let the aborted day break
+  the sequence instead.
+
+Chose: the second. The grace rule already in `session_dao.dart` says a streak
+survives until the end of today, so that opening the app at 09:00 before
+tomorrow's alarm does not read as a failure. An abort still costs exactly what
+P2-12 asks it to: the aborted day is a hole in the sequence, so completing the
+next day restarts at one rather than resuming, and if nothing is completed the
+streak is zero once the day is out. Zeroing on the spot would have meant a
+second, contradictory streak rule living in the mission teardown, and the two
+would drift.
+
+Both behaviours are pinned by tests in `test/ui/abort_path_test.dart` rather
+than left implicit, because "breaks the streak" is a product claim and the
+build plan's wording alone does not settle which day it takes effect on.
+
+Reversible: yes.
