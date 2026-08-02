@@ -1,8 +1,10 @@
-gradle-wrapper.jar
+# The Gradle wrapper is deliberately NOT ignored, unlike the Flutter template's
+# default. Gradle's own guidance is to commit it, and here it is load-bearing:
+# tool/verify.sh invokes ./gradlew for the Kotlin tests, so a clone without it
+# cannot run the checks or build the Android app — which P4-5 requires a clean
+# clone to be able to do.
 /.gradle
 /captures/
-/gradlew
-/gradlew.bat
 /local.properties
 GeneratedPluginRegistrant.java
 .cxx/
