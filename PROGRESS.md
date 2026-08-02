@@ -41,6 +41,9 @@ Claude Code appends one row per completed task. Do not edit by hand.
 
 | P2-14 | **BLOCKED-DEVICE** (policy done) | `android/.../mission/{AnalysisResolution,MissionService}.kt`, `docs/PERF_BASELINE.md`, `android/app/src/test/.../AnalysisResolutionTest.kt` | The measurement needs a phone; the *remedy* did not, and it is built and tested. `AnalysisResolution` holds the ladder (480×640 → 360×480 → 240×320) and `ResolutionGovernor` descends it only after three consecutive sub-15-FPS windows and **at most once per session** — a single slow second is a GC, and stepping repeatedly would reach the bottom rung in three seconds and leave the athlete counting against 240×320. One-way by design: climbing back up re-causes the drop and changes resolution under a user mid-set. 10 JVM tests. `docs/PERF_BASELINE.md` exists with the procedure, the exact adb commands and the remedy order, and its result cells **deliberately left empty** — the task demands real measured numbers, and a fabricated baseline turns every later regression comparison into noise. Carried to P5-5 with the camera runtime. |
 
+| P2-15 | DONE | `test/domain/side_lock_test.dart` | The lock was written in the seed with no tests at all. 13 now: a degraded left chain picks the right and vice versa, the choice is on the accumulated mean rather than the last frame (occlusion flickers; phone placement does not), a dead heat still resolves rather than leaving the pushup path with no side and no countable reps, and committing with no observations locks nothing so the engine can tell "never saw a calibration frame" from "saw one and chose". The **lock does not move once counting starts** is pinned three ways — post-commit observations ignored, a second `commit()` not re-deciding, and only an explicit reset re-opening it — plus two tests driving the real `RepStateMachine` end to end, flipping which chain is visible mid-set and asserting the side holds. Noted in the test: both chains must clear the pushup profile's 0.4 floor, so the lock chooses between two usable chains rather than rescuing an unusable one. |
+| P2-16 | DONE | `test/domain/signal_fusion_test.dart` | 19 tests over the four cases the task names plus scale invariance. Both agreeing: depth 0 at the top, 1 at the bottom, monotonic through the descent. Elbow occluded, displacement clean: the rep still reads at depth, is **not** called a disagreement (one unreadable signal is not a contradiction, and treating it as one would refuse a rep the user did), and is flagged lower-confidence. Displacement flat while the elbow claims a rep: `signals_disagree`, in both directions. Both degraded: depth 0 and confidence 0 rather than guessing in the athlete's favour. Scale invariance asserted by scaling the whole body, not just the drop. The two constants review item 4 flagged are confirmed back in the tuning block by an explicit test. **Two fixture sign bugs found and fixed while writing this** — the forearm rotation needed `-cos` (the same error the seeded squat fixture had, which reads a straight arm as fully flexed), and the torso scale is the Euclidean shoulder-to-hip distance, not the vertical drop, which on a prone body differ by a factor of 0.55. |
+
 ## Seed coverage against the build plan
 
 What the seeded code already delivers, and what each task still owes. "Partial"
@@ -64,13 +67,13 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 ## STOPPING POINT
 
-**Resume at P2-15** (side lock tests). Then P2-16, P2-18 – P2-20. Phase 3 (iOS) and
+**Resume at P2-18** (pushup calibration and framing guide — check how much P2-10 already covers). Then P2-19, P2-20. Phase 3 (iOS) and
 Phase 4 remain untouched.
 
-**Green:** 699 Dart tests, 54 Kotlin, `bash tool/verify.sh` exit 0. Debug and
+**Green:** 731 Dart tests, 54 Kotlin, `bash tool/verify.sh` exit 0. Debug and
 release APKs build.
 
-**Done:** Phase S, Phase 0, Phase 1, P2-1 – P2-13, and P2-17 (pulled forward
+**Done:** Phase S, Phase 0, Phase 1, P2-1 – P2-16 (P2-14's measurements excepted), and P2-17 (pulled forward
 before the Kotlin port so the port was written once against a settled shape).
 
 **BLOCKED-DEVICE:** the camera runtime — preview surface, real FPS, CameraX
