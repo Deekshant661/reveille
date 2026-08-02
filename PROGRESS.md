@@ -95,8 +95,8 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 ## STOPPING POINT
 
-**Phase 4 is complete. The build is done.** Next is **Phase 5**, which is the
-human gate — see `## READY FOR PHASE 5` below for the artefacts to build, every
+**Phase 4 is complete, and the deferred integration test is done.** Next is
+**Phase 5**, which is the human gate — see `## READY FOR PHASE 5` below for the artefacts to build, every
 outstanding BLOCKED item, the decisions worth reviewing, and an honest note on
 where my confidence is lowest.
 
@@ -170,13 +170,18 @@ build falls back to debug keys and warns; fine for testing, cannot be uploaded.
 **Nothing has run on a physical device.** No alarm has fired, no camera has
 opened, no rep has been counted outside a test. That is the whole of Phase 5.
 
+The app *has* now run on an emulator, once, via `integration_test/`. That single
+run found four real bugs including a launch crash — see the ledger row. Treat
+that as calibration for how much the green suite proves: a lot about the logic,
+very little about the wiring.
+
 | Item | Status | What it needs |
 |---|---|---|
 | P0-12 / P0-13 runtime spikes | BLOCKED-TECHNICAL | A device. Both compile; neither has run. |
 | Camera runtime — preview surface, CameraX bind, real FPS | BLOCKED-DEVICE | A device. Carried to P5-5. |
 | P2-14's three measurements — sustained FPS, 60s battery delta, ring cold start | BLOCKED-DEVICE | A device. `docs/PERF_BASELINE.md` has the procedure and the exact adb commands, cells deliberately empty. **Artefact size is already filled in** — it did not need hardware. |
 | P3-2, P3-3, P3-5, P3-6 | DEFERRED-IOS | A product decision already made, plus Xcode 26+ and an Apple Developer account if it is ever reversed. |
-| Integration test over the real Drift database | Deferred, requested | See DEFERRED WORK below. Not urgent; Phase 2 is now complete, so it is unblocked. |
+| Integration test over the real Drift database | **Done** | Green on an emulator. Run it with `flutter test integration_test/ -d <device>`; it is not in `verify.sh` because it needs a device. |
 | Pushup accuracy | Unproven | P5-3. Ships marked beta if it misses 90% detection. |
 
 ### Decisions I want reviewed
@@ -201,6 +206,17 @@ defensible and the cost of being wrong is real:
    deriving from depth would have failed for exactly the limited-mobility user
    the feature exists for.
 
+### Run the integration test early in Phase 5
+
+```bash
+flutter test integration_test/ -d <device-id>
+```
+
+It is three cases and it takes under a minute. Its first run found four bugs
+that 885 green unit and widget tests could not see, including one that crashed
+the app on launch. Anything that changes routing, boot order or layout should be
+followed by it.
+
 ### Where my confidence is lowest, honestly
 
 **The alarm firing reliably on a real OEM-skinned phone.** Everything else here
@@ -220,7 +236,12 @@ not the same as being right, and every threshold in the engine is a stated
 guess awaiting exactly the corpus P5-3 collects. I would not be surprised by
 either 92% or 60% on the first run.
 
-Least worried about: the Dart layers. The rep engine, the alarm reconciler, the
+Revised after the integration test: I would previously have said the Dart layers
+were the safe part. They are — as *logic*. The wiring between them was not, and a
+green suite said nothing about it, because every widget test injects the
+callbacks it then verifies. Assume more of that remains.
+
+Least worried about: the pure logic. The rep engine, the alarm reconciler, the
 mission teardown and the calibration flow are all pure logic with dense tests,
 and the tests were written against the acceptance criteria rather than against
 what I had just written.
