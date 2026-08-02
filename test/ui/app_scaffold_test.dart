@@ -4,6 +4,7 @@ import 'package:reveille/app.dart';
 import 'package:reveille/domain/models/alarm.dart';
 import 'package:reveille/router.dart';
 import 'package:reveille/ui/screens/alarm_list/alarm_list_screen.dart';
+import 'package:reveille/ui/screens/onboarding/permission_wizard.dart';
 import 'package:reveille/ui/screens/ring/ring_screen.dart';
 import 'package:reveille/ui/theme/colors.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -28,13 +29,36 @@ void main() {
         at == null ? ReveilleApp() : ReveilleApp(initialLocation: at),
       ),
     );
+    // Three pumps, not pumpAndSettle: the first-run gate redirects from a
+    // post-frame callback, so navigation needs a second frame to land — and
+    // the ring screen animates continuously, so settling never terminates
+    // there.
+    await tester.pump();
+    await tester.pump();
     await tester.pump();
   }
 
-  testWidgets('boots to the alarm list', (tester) async {
+  testWidgets('boots to the alarm list once onboarding is done', (
+    tester,
+  ) async {
     await pumpApp(tester);
 
     expect(find.byType(AlarmListScreen), findsOneWidget);
+  });
+
+  testWidgets('a first run goes to onboarding, not the alarm list', (
+    tester,
+  ) async {
+    // `onboardingComplete` was persisted from P1-2 and never read, so the
+    // wizard — built and widget-tested — was unreachable and a first run
+    // landed on the list with no permissions granted.
+    harness.dispose();
+    harness = AppHarness(const <Alarm>[], false);
+
+    await pumpApp(tester);
+
+    expect(find.byType(PermissionWizard), findsOneWidget);
+    expect(find.byType(AlarmListScreen), findsNothing);
   });
 
   testWidgets('no counter demo survives anywhere in the tree', (tester) async {

@@ -124,11 +124,19 @@ class FakeSettingsRepository implements SettingsRepository {
 
 /// Test scaffolding: fake repositories plus the providers wired to them.
 class AppHarness {
-  AppHarness([List<Alarm> initial = const <Alarm>[]])
-    : repository = FakeAlarmRepository(initial);
+  /// [onboardingComplete] defaults to true because most tests are about the
+  /// app proper, not the first-run gate. A test that wants the gate passes
+  /// false — see `pumpRouted`.
+  AppHarness([
+    List<Alarm> initial = const <Alarm>[],
+    bool onboardingComplete = true,
+  ]) : repository = FakeAlarmRepository(initial),
+       settings = FakeSettingsRepository(
+         AppSettings(onboardingComplete: onboardingComplete),
+       );
 
   final FakeAlarmRepository repository;
-  final FakeSettingsRepository settings = FakeSettingsRepository();
+  final FakeSettingsRepository settings;
 
   /// Wraps [child] in a ProviderScope bound to this harness.
   ///
@@ -160,8 +168,10 @@ Future<void> pumpRouted(
   required String initialLocation,
   AppHarness? harness,
   Size? surfaceSize,
+  bool onboardingComplete = true,
+  bool settle = true,
 }) async {
-  final h = harness ?? AppHarness();
+  final h = harness ?? AppHarness(const <Alarm>[], onboardingComplete);
   if (harness == null) addTearDown(h.dispose);
 
   if (surfaceSize != null) {
@@ -177,7 +187,15 @@ Future<void> pumpRouted(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  // The ring and mission screens animate continuously, so settling there
+  // never terminates. Those callers pass `settle: false` and pump explicitly.
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
 }
 
 /// Pumps [child] inside a ProviderScope backed by [harness] and the real theme.

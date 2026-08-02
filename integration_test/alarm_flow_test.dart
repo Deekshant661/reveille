@@ -6,6 +6,7 @@ import 'package:reveille/data/db/alarm_dao.dart';
 import 'package:reveille/data/db/database.dart';
 import 'package:reveille/data/providers.dart';
 import 'package:reveille/domain/models/alarm.dart';
+import 'package:reveille/domain/ports/settings_repository.dart';
 import 'package:reveille/l10n/strings.dart';
 import 'package:reveille/router.dart';
 import 'package:reveille/ui/theme/theme.dart';
@@ -69,6 +70,18 @@ void main() {
   /// screens and the DAO agree, and an in-memory Drift database is the same
   /// Drift, the same SQL and the same streams.
   Future<void> pumpApp(WidgetTester tester) async {
+    // Mark onboarding done. A real empty database has `onboardingComplete`
+    // false, which is correct — and now sends a cold start to the permission
+    // wizard instead of the alarm list. This test is about the alarm list, so
+    // it starts past the gate.
+    final container = ProviderContainer(
+      overrides: [databaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(container.dispose);
+    await container
+        .read(settingsRepositoryProvider)
+        .save(const AppSettings(onboardingComplete: true));
+
     await tester.pumpWidget(
       ProviderScope(
         overrides: [databaseProvider.overrideWithValue(db)],
@@ -78,6 +91,12 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    // The first-run gate holds on ink until the settings stream emits, and
+    // Drift's stream resolves on a real async tick.
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     await tester.pumpAndSettle();
   }
 

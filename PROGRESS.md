@@ -72,6 +72,8 @@ Claude Code appends one row per completed task. Do not edit by hand.
 
 | Integration test (deferred work, requested) | DONE | `integration_test/alarm_flow_test.dart`, `pubspec.yaml`, `lib/main.dart`, `lib/router.dart`, `lib/ui/screens/alarm_edit/{alarm_edit_route,alarm_edit_screen}.dart` | The test asked for once Phase 2 was done. Three cases against the **real Drift database** on a real emulator (created one: API 34 arm64, headless). **It found four real bugs in its first run, all invisible to 885 green widget tests.** (1) **The app crashed on launch** — `main.dart` called `initializeTimeZones()` but never `setLocalLocation`, so `tz.local` threw `LateInitializationError`; every widget test injects `location: tz.UTC`, so the branch the real app takes had never executed. Fixed with `flutter_timezone` (Apache-2.0, empty manifest, no network — audited before adding). (2) **`/alarm` had no route**: `onAddAlarm`/`onEditAlarm` were wired to nothing, so the app could not create or edit an alarm at all. Added `AlarmEditRoute`, which persists *then* schedules — a row the OS does not know about is an alarm that never rings — and cancels before deleting. (3) **Three horizontal overflows** on the edit screen at real phone width (~411dp); widget tests use 500dp, where they all fit. (4) The token lint then caught my own `Space.s1 / 2` fix, correctly. Not in `verify.sh`: it needs a device, and a gate that cannot run on the build machine is one people learn to skip. |
 
+| Wiring sweep (pre-Phase-5) | DONE | `lib/router.dart`, `lib/ui/screens/{mission/mission_route,onboarding/onboarding_route,stats/stats_route,alarm_list/alarm_list_route}.dart`, `lib/ui/screens/alarm_list/alarm_list_screen.dart`, `lib/data/providers.dart`, `lib/l10n/strings.dart`, `test/ui/{route_coverage,mission_route,app_scaffold}_test.dart`, `test/support/app_harness.dart`, `integration_test/screen_walk_test.dart` | **Five more screens were unreachable**, on top of the two the first integration test found. `Routes.mission`, `Routes.stats` and `Routes.onboarding` were declared and never registered. Worst two: **the core loop** — `RingRoute.onStart` defaulted to `() {}`, so the alarm rang, the user pressed the only control on screen and nothing happened — and **first run granted no permissions**, because `onboardingComplete` had been persisted since P1-2 and *nothing ever read it*, so a fresh install landed on the alarm list with no camera or exact-alarm permission. Added four route wrappers, registered all three paths, wired Start to `/mission/:id`, added a stats control, and made `onStart` **required** so a no-op default is unrepresentable. Found a third bug doing it: mission teardown `await`ed the event-stream cancel, so a wedged native side would block `stop` and `dismiss` and leave the alarm ringing — the exact failure `MissionController` exists to prevent, undone by an await one layer above it. Now `unawaited`. **Two new guards**: `route_coverage_test.dart` reads the source and fails if a `Routes` constant is unregistered or a screen has no route and no stated exemption; `screen_walk_test.dart` walks every reachable screen at **411dp and 360dp** (widget tests use 500dp — the gap that hid three overflows) and fails on any layout exception. 900 Dart tests, 15 walk cases, 8 mission-route cases. |
+
 ## Seed coverage against the build plan
 
 What the seeded code already delivers, and what each task still owes. "Partial"
@@ -100,7 +102,7 @@ means the seed is a real head start but the task is not closeable on it alone.
 outstanding BLOCKED item, the decisions worth reviewing, and an honest note on
 where my confidence is lowest.
 
-**Green:** 885 Dart tests, 54 Kotlin, 3 integration tests (need a device), `bash tool/verify.sh` exit 0. Debug and
+**Green:** 900 Dart tests, 54 Kotlin, 18 integration tests (need a device), `bash tool/verify.sh` exit 0. Debug and
 release APKs build.
 
 **Done:** Phases S, 0, 1, 2 and 4 in full (P2-14's three device measurements
@@ -170,10 +172,9 @@ build falls back to debug keys and warns; fine for testing, cannot be uploaded.
 **Nothing has run on a physical device.** No alarm has fired, no camera has
 opened, no rep has been counted outside a test. That is the whole of Phase 5.
 
-The app *has* now run on an emulator, once, via `integration_test/`. That single
-run found four real bugs including a launch crash — see the ledger row. Treat
-that as calibration for how much the green suite proves: a lot about the logic,
-very little about the wiring.
+The app now runs on an emulator and every screen has been walked at real phone
+widths — see the wiring-sweep section below for exactly what that covered and
+what it did not.
 
 | Item | Status | What it needs |
 |---|---|---|
@@ -206,16 +207,41 @@ defensible and the cost of being wrong is real:
    deriving from depth would have failed for exactly the limited-mobility user
    the feature exists for.
 
-### Run the integration test early in Phase 5
+### Run the integration tests early in Phase 5
 
 ```bash
-flutter test integration_test/ -d <device-id>
+flutter test integration_test/alarm_flow_test.dart  -d <device-id>   # 3 cases
+flutter test integration_test/screen_walk_test.dart -d <device-id>   # 15 cases
 ```
 
-It is three cases and it takes under a minute. Its first run found four bugs
-that 885 green unit and widget tests could not see, including one that crashed
-the app on launch. Anything that changes routing, boot order or layout should be
-followed by it.
+Under a minute together. Between them they have now found **eight** bugs that
+900 green unit and widget tests could not see — including a launch crash, an
+alarm whose Start button did nothing, and a first run that granted no
+permissions. Anything touching routing, boot order or layout should be followed
+by both.
+
+Note: `flutter test integration_test/` on the *directory* silently produced no
+output here; run the files individually.
+
+### What the wiring sweep actually verified
+
+Done before Phase 5, on an emulator (API 34, arm64), not on hardware:
+
+- **Every screen is reachable.** All eight routes registered and resolvable;
+  `test/ui/route_coverage_test.dart` fails the build if a `Routes` constant goes
+  unregistered or a screen appears with no route.
+- **Every reachable screen lays out at 411dp and 360dp** — real phone widths —
+  with no overflow: alarm list (empty and populated), onboarding, alarm edit
+  (new, and with all seven day chips selected), settings, privacy policy, stats,
+  ring.
+- **The cold-start path**: first run → onboarding wizard; completed onboarding →
+  alarm list; create → appears → toggle → delete, all against real SQL.
+- **Ring → Start → mission navigates**, with the platform channels stubbed
+  (`test/ui/mission_route_test.dart`), including the camera-failure path.
+
+**What it did not verify:** anything requiring a camera or a real alarm firing.
+The mission has never counted a rep, and no alarm has ever fired. That is still
+the whole of Phase 5.
 
 ### Where my confidence is lowest, honestly
 
@@ -236,10 +262,18 @@ not the same as being right, and every threshold in the engine is a stated
 guess awaiting exactly the corpus P5-3 collects. I would not be surprised by
 either 92% or 60% on the first run.
 
-Revised after the integration test: I would previously have said the Dart layers
-were the safe part. They are — as *logic*. The wiring between them was not, and a
-green suite said nothing about it, because every widget test injects the
-callbacks it then verifies. Assume more of that remains.
+Revised twice now. I would once have called the Dart layers the safe part; they
+are, as *logic*. The wiring between them was not. Two sweeps found **eight**
+wiring bugs against a fully green suite, and the last one included the core loop
+(Start did nothing) and first-run permissions (onboarding was unreachable). The
+cause each time was the same: a widget test constructs a screen and injects its
+callbacks, so it proves the screen works and says nothing about whether the app
+connects it to anything.
+
+That class is now guarded — `route_coverage_test.dart` structurally, the two
+integration suites behaviourally — and I would not expect many more of exactly
+that shape. I would still expect some, because those guards check that a screen
+is *reachable*, not that what happens when you get there is *right*.
 
 Least worried about: the pure logic. The rep engine, the alarm reconciler, the
 mission teardown and the calibration flow are all pure logic with dense tests,

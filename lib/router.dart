@@ -11,8 +11,11 @@ import 'l10n/strings.dart';
 import 'platform/alarm_channel.dart';
 import 'ui/format.dart';
 import 'ui/screens/alarm_edit/alarm_edit_route.dart';
-import 'ui/screens/alarm_list/alarm_list_screen.dart';
+import 'ui/screens/alarm_list/alarm_list_route.dart';
 import 'ui/screens/debug/corpus_route.dart';
+import 'ui/screens/mission/mission_route.dart';
+import 'ui/screens/onboarding/onboarding_route.dart';
+import 'ui/screens/stats/stats_route.dart';
 import 'ui/screens/settings/privacy_policy_screen.dart';
 import 'ui/screens/settings/settings_route.dart';
 import 'ui/screens/ring/ring_screen.dart';
@@ -50,11 +53,7 @@ GoRouter buildRouter({String initialLocation = Routes.alarmList}) => GoRouter(
   routes: <RouteBase>[
     GoRoute(
       path: Routes.alarmList,
-      builder: (context, state) => AlarmListScreen(
-        onOpenSettings: () => context.push(Routes.settings),
-        onAddAlarm: () => context.push(Routes.alarmEdit),
-        onEditAlarm: (alarm) => context.push('${Routes.alarmEdit}/${alarm.id}'),
-      ),
+      builder: (context, state) => const AlarmListRoute(),
     ),
     // `kReleaseMode` is a const, so this entry and everything it can reach are
     // removed from a release binary rather than merely unreachable. The corpus
@@ -69,6 +68,22 @@ GoRouter buildRouter({String initialLocation = Routes.alarmList}) => GoRouter(
     // `/alarm` creates; `/alarm/:id` edits. Both were missing until the P4
     // integration test tried to add an alarm and found the button wired to
     // nothing — the core flow of the app was unreachable.
+    GoRoute(
+      path: Routes.onboarding,
+      builder: (context, state) => const OnboardingRoute(),
+    ),
+    GoRoute(
+      path: Routes.stats,
+      builder: (context, state) => const StatsRoute(),
+    ),
+    // The mission. Reached from the ring screen's Start control, and by id so
+    // a mission always knows which alarm it is silencing.
+    GoRoute(
+      path: '${Routes.mission}/:id',
+      builder: (context, state) => MissionRoute(
+        alarmId: int.tryParse(state.pathParameters['id'] ?? '') ?? -1,
+      ),
+    ),
     GoRoute(
       path: Routes.alarmEdit,
       builder: (context, state) => const AlarmEditRoute(),
@@ -92,7 +107,13 @@ GoRouter buildRouter({String initialLocation = Routes.alarmList}) => GoRouter(
       path: '${Routes.ring}/:id',
       builder: (context, state) {
         final id = int.tryParse(state.pathParameters['id'] ?? '') ?? -1;
-        return RingRoute(alarmId: id);
+        return RingRoute(
+          alarmId: id,
+          // Start begins the mission. This defaulted to a no-op, which meant
+          // the alarm rang, the user pressed the only control on screen, and
+          // nothing happened.
+          onStart: () => context.push('${Routes.mission}/$id'),
+        );
       },
     ),
   ],
@@ -103,14 +124,15 @@ GoRouter buildRouter({String initialLocation = Routes.alarmList}) => GoRouter(
 /// Split from the screen so the screen itself stays a pure function of its
 /// inputs and can be widget-tested without a database.
 ///
-/// Starting the mission is left to P2-9, which owns the camera. What is real
-/// here is the load-and-render path, because that is the part that would
-/// otherwise fail for the first time at 6am on a user's phone.
+/// [onStart] is **required**. It used to be optional with a `() {}` default,
+/// which is how the alarm shipped for a while with its only control wired to
+/// nothing: the phone rang, the user pressed Start, and the mission never
+/// began. A required callback makes that unrepresentable.
 class RingRoute extends ConsumerWidget {
-  const RingRoute({required this.alarmId, super.key, this.onStart});
+  const RingRoute({required this.alarmId, required this.onStart, super.key});
 
   final int alarmId;
-  final VoidCallback? onStart;
+  final VoidCallback onStart;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -138,7 +160,7 @@ class RingRoute extends ConsumerWidget {
           time: Fmt.alarmTime(alarm),
           exercise: Fmt.exerciseName(alarm.mission.exercise),
           repTarget: alarm.mission.repTarget,
-          onStart: onStart ?? () {},
+          onStart: onStart,
           onAbort: () => _dismiss(ref, alarm.id, completed: false),
         );
       },

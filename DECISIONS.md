@@ -902,3 +902,69 @@ place — `pumpRouted`, which drives the **real router**, and
 `integration_test/`, which drives real SQL at real device size.
 
 Reversible: n/a.
+
+## 2026-08-02 — [WIRING SWEEP] — Five more screens were unreachable; the sweep that found them is now a test
+The integration test found `/alarm` and `/settings` unrouted. A systematic sweep
+found the rest, and they were worse.
+
+**Unreachable screens, all fully built and widget-tested:**
+
+| Screen | Consequence |
+|---|---|
+| `MissionScreen` + `MissionRoute` | **The core loop.** `Routes.mission` was declared and never registered, and `RingRoute.onStart` defaulted to `() {}` — the alarm rang, the user pressed the only control on screen, and nothing happened. |
+| `PermissionWizard` | **First run granted no permissions.** `onboardingComplete` had been persisted since P1-2 and *nothing ever read it*, so a fresh install landed on the alarm list with no camera permission, no exact-alarm permission and no OEM autostart guidance — an app that silently fails to wake you. |
+| `StatsScreen` | No route, no entry point. The streak — the only thing an abort costs — was invisible. |
+
+**Fixes:** `MissionRoute` (new), `OnboardingRoute` (new), `StatsRoute` (new),
+`AlarmListRoute` (new, holds the first-run gate), all three paths registered,
+Start wired to `/mission/:id`, a stats control added beside settings.
+
+**`RingRoute.onStart` is now required rather than optional.** An optional
+callback with a no-op default is how this shipped: the type system permitted a
+ring screen wired to nothing. Required makes that unrepresentable.
+
+**The check is now structural.** `test/ui/route_coverage_test.dart` reads the
+source and fails if a `Routes` constant is never registered, or a screen class
+exists with no route and no stated exemption. It cannot be satisfied by a test
+that happens to pump the right widget, which is precisely how 885 green tests
+missed all of this.
+
+Reversible: yes, though nothing here should be.
+
+## 2026-08-02 — [WIRING SWEEP] — Mission teardown no longer awaits the event-stream cancel
+Found by the new `test/ui/mission_route_test.dart`, which hung.
+
+`MissionRoute._finish` began with `await _sub?.cancel()`. Cancelling an
+`EventChannel` subscription is a round trip to native, and if that side is
+wedged — precisely the situation where the camera failed to start — the await
+never returns. That blocks the entire teardown: no `stop`, no `dismiss`, **and
+an alarm left ringing with no way to silence it.**
+
+That is the exact failure `MissionController` was written to prevent (every
+teardown step attempted even if an earlier one throws), undone by an await one
+layer above it.
+
+Now `unawaited(_sub?.cancel())` with the reference dropped immediately. No
+further events are handled either way, so waiting bought nothing and risked
+everything.
+
+Reversible: yes — and should not be.
+
+## 2026-08-02 — [WIRING SWEEP] — Screens are now exercised at 411dp and 360dp, not 500dp
+Widget tests use a 500dp surface. A Pixel-class phone is ~411dp and small or
+older Androids are ~360dp, and three horizontal overflows lived in that gap —
+all on the alarm edit screen, all invisible to the suite.
+
+`integration_test/screen_walk_test.dart` renders every reachable screen at both
+real widths and fails on any layout exception: alarm list (empty and populated),
+onboarding, alarm edit (new, and with all seven day chips selected — the widest
+the row ever gets), settings, privacy policy, stats, and ring. 15 cases.
+
+**The mission route is deliberately not in the walk.** Mounting it starts the
+real engine, which binds a camera the emulator does not have, and the native
+call never returns. It is covered instead by `test/ui/mission_route_test.dart`,
+which drives the same router with the platform channels stubbed — including the
+camera-failure path, which asserts the alarm is dismissed rather than left
+ringing.
+
+Reversible: yes.

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/models/alarm.dart';
+import '../domain/models/mission.dart';
 import '../domain/ports/alarm_repository.dart';
 import '../domain/ports/settings_repository.dart';
 import 'db/alarm_dao.dart';
@@ -43,6 +44,11 @@ final settingsRepositoryProvider = Provider<SettingsRepository>(
 /// Every alarm, ordered by time of day, re-emitted on any change.
 final alarmsProvider = StreamProvider<List<Alarm>>(
   (ref) => ref.watch(alarmRepositoryProvider).watchAll(),
+);
+
+/// Mission history, most recent first. Drives the stats screen.
+final sessionsProvider = StreamProvider<List<MissionSession>>(
+  (ref) => ref.watch(sessionDaoProvider).watchRecent(),
 );
 
 /// User settings, re-emitted on any change.

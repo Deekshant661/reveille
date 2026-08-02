@@ -27,6 +27,7 @@ class AlarmListScreen extends ConsumerWidget {
     this.onAddAlarm,
     this.onEditAlarm,
     this.onOpenSettings,
+    this.onOpenStats,
     this.now,
     this.location,
   });
@@ -34,6 +35,7 @@ class AlarmListScreen extends ConsumerWidget {
   final VoidCallback? onAddAlarm;
   final void Function(Alarm alarm)? onEditAlarm;
   final VoidCallback? onOpenSettings;
+  final VoidCallback? onOpenStats;
 
   /// Injectable so the hero's duration is testable without a fake clock.
   final DateTime? now;
@@ -57,6 +59,7 @@ class AlarmListScreen extends ConsumerWidget {
             onAddAlarm: onAddAlarm,
             onEditAlarm: onEditAlarm,
             onOpenSettings: onOpenSettings,
+            onOpenStats: onOpenStats,
             onToggle: (alarm, enabled) => ref
                 .read(alarmRepositoryProvider)
                 .setEnabled(alarm.id, enabled: enabled),
@@ -76,6 +79,7 @@ class _Loaded extends StatelessWidget {
     this.onAddAlarm,
     this.onEditAlarm,
     this.onOpenSettings,
+    this.onOpenStats,
   });
 
   final List<Alarm> alarms;
@@ -85,6 +89,7 @@ class _Loaded extends StatelessWidget {
   final VoidCallback? onAddAlarm;
   final void Function(Alarm alarm)? onEditAlarm;
   final VoidCallback? onOpenSettings;
+  final VoidCallback? onOpenStats;
 
   @override
   Widget build(BuildContext context) {
@@ -102,7 +107,7 @@ class _Loaded extends StatelessWidget {
             Space.s8 + Sizes.primaryButtonHeight,
           ),
           children: <Widget>[
-            _Header(onOpenSettings: onOpenSettings),
+            _Header(onOpenSettings: onOpenSettings, onOpenStats: onOpenStats),
             const Gap.s6(),
             _NextAlarmHero(next: next, now: now),
             const Gap.s5(),
@@ -154,9 +159,10 @@ class _Loaded extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({this.onOpenSettings});
+  const _Header({this.onOpenSettings, this.onOpenStats});
 
   final VoidCallback? onOpenSettings;
+  final VoidCallback? onOpenStats;
 
   @override
   Widget build(BuildContext context) {
@@ -166,18 +172,41 @@ class _Header extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: <Widget>[
         const UtilityLabel(AlarmListStrings.appName),
-        Semantics(
-          button: true,
-          label: AlarmListStrings.settingsSemantics,
-          child: GestureDetector(
-            onTap: onOpenSettings,
-            behavior: HitTestBehavior.opaque,
-            child: SizedBox(
-              width: Sizes.minTarget,
-              height: Sizes.minTarget,
-              child: Icon(Icons.settings_outlined, color: colors.chalkMute),
+        Row(
+          children: <Widget>[
+            // Stats sits beside settings rather than behind it: the streak is
+            // the only thing an abort costs you, so it has to be visible
+            // without hunting for it.
+            Semantics(
+              button: true,
+              label: AlarmListStrings.statsSemantics,
+              child: GestureDetector(
+                onTap: onOpenStats,
+                behavior: HitTestBehavior.opaque,
+                child: SizedBox(
+                  width: Sizes.minTarget,
+                  height: Sizes.minTarget,
+                  child: Icon(
+                    Icons.local_fire_department_outlined,
+                    color: colors.chalkMute,
+                  ),
+                ),
+              ),
             ),
-          ),
+            Semantics(
+              button: true,
+              label: AlarmListStrings.settingsSemantics,
+              child: GestureDetector(
+                onTap: onOpenSettings,
+                behavior: HitTestBehavior.opaque,
+                child: SizedBox(
+                  width: Sizes.minTarget,
+                  height: Sizes.minTarget,
+                  child: Icon(Icons.settings_outlined, color: colors.chalkMute),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );

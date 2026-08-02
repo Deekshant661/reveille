@@ -21,6 +21,7 @@ abstract final class AlarmListStrings {
   static const String addAlarm = 'Add alarm';
   static const String addAlarmSemantics = 'Add a new alarm';
   static const String settingsSemantics = 'Settings';
+  static const String statsSemantics = 'Stats and streaks';
 
   /// Shown when no alarms exist. Stated in the product spec verbatim.
   static const String emptyState =
@@ -545,8 +546,14 @@ abstract final class ErrorStrings {
       'a notification.';
   static const String cameraDenied =
       'Without the camera Reveille cannot count reps. Allow it in settings.';
+
+  /// Shown when the camera never comes up. The alarm has already been
+  /// silenced by then — a mission that cannot run must not leave the user with
+  /// an alarm they have no way to stop — so the copy says so rather than
+  /// telling them to abort something that is no longer ringing.
   static const String missionStartFailed =
-      'The camera did not start. Try again, or abort the alarm.';
+      'The camera did not start, so the alarm has been switched off. Check '
+      'camera permission in Settings before your next alarm.';
   static const String unknown = 'Something went wrong.';
 }
 
