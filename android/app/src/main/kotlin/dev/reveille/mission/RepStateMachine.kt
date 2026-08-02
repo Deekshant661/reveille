@@ -282,6 +282,18 @@ class CalibrationEvaluator(private val profile: ExerciseProfile) {
             return if (feetMissing) Hint.FEET_NOT_IN_FRAME else Hint.OUT_OF_FRAME
         }
 
+        // Before the tilt gate, and the order is load-bearing. Seen head-on
+        // the torso projects to almost nothing, so the shoulder-hip line reads
+        // as near-vertical and the tilt gate would tell someone already in a
+        // plank to get into a plank. Standing bodies have a long torso and
+        // pass this check untouched.
+        val foreshortening = torsoToShoulderRatio(frame)
+        if (foreshortening != null &&
+            foreshortening < ExerciseProfile.PRONE_MIN_TORSO_TO_SHOULDER_RATIO
+        ) {
+            return Hint.PHONE_WRONG_ANGLE
+        }
+
         val tilt = shoulderHipTiltDegrees(frame) ?: return Hint.OUT_OF_FRAME
         if (tilt > ExerciseProfile.PRONE_TILT_CEILING_DEGREES) {
             return Hint.GET_INTO_POSITION
@@ -293,6 +305,19 @@ class CalibrationEvaluator(private val profile: ExerciseProfile) {
         }
 
         return null
+    }
+
+    /** Shoulder-to-hip distance as a multiple of shoulder width. */
+    private fun torsoToShoulderRatio(frame: PoseFrame): Double? {
+        val shoulderWidth =
+            distance(frame[Lm.LEFT_SHOULDER], frame[Lm.RIGHT_SHOULDER])
+        if (shoulderWidth < 1e-4) return null
+
+        val torso = distance(
+            midpointOf(frame[Lm.LEFT_SHOULDER], frame[Lm.RIGHT_SHOULDER]),
+            midpointOf(frame[Lm.LEFT_HIP], frame[Lm.RIGHT_HIP]),
+        )
+        return torso / shoulderWidth
     }
 
     private fun lowConfidenceLandmarks(frame: PoseFrame): List<Int> =

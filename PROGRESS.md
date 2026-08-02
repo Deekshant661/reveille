@@ -44,6 +44,8 @@ Claude Code appends one row per completed task. Do not edit by hand.
 | P2-15 | DONE | `test/domain/side_lock_test.dart` | The lock was written in the seed with no tests at all. 13 now: a degraded left chain picks the right and vice versa, the choice is on the accumulated mean rather than the last frame (occlusion flickers; phone placement does not), a dead heat still resolves rather than leaving the pushup path with no side and no countable reps, and committing with no observations locks nothing so the engine can tell "never saw a calibration frame" from "saw one and chose". The **lock does not move once counting starts** is pinned three ways — post-commit observations ignored, a second `commit()` not re-deciding, and only an explicit reset re-opening it — plus two tests driving the real `RepStateMachine` end to end, flipping which chain is visible mid-set and asserting the side holds. Noted in the test: both chains must clear the pushup profile's 0.4 floor, so the lock chooses between two usable chains rather than rescuing an unusable one. |
 | P2-16 | DONE | `test/domain/signal_fusion_test.dart` | 19 tests over the four cases the task names plus scale invariance. Both agreeing: depth 0 at the top, 1 at the bottom, monotonic through the descent. Elbow occluded, displacement clean: the rep still reads at depth, is **not** called a disagreement (one unreadable signal is not a contradiction, and treating it as one would refuse a rep the user did), and is flagged lower-confidence. Displacement flat while the elbow claims a rep: `signals_disagree`, in both directions. Both degraded: depth 0 and confidence 0 rather than guessing in the athlete's favour. Scale invariance asserted by scaling the whole body, not just the drop. The two constants review item 4 flagged are confirmed back in the tuning block by an explicit test. **Two fixture sign bugs found and fixed while writing this** — the forearm rotation needed `-cos` (the same error the seeded squat fixture had, which reads a straight arm as fully flexed), and the torso scale is the Euclidean shoulder-to-hip distance, not the vertical drop, which on a prone body differ by a factor of 0.55. |
 
+| P2-18 | DONE | `lib/domain/rep/{calibration,exercise_profile}.dart`, `android/.../mission/{RepStateMachine,RepEngine}.kt`, `test/domain/calibration_test.dart` | Most of this task landed with P2-10 — prone silhouette, placement card with named props, the 1.5s time-based hold, and a widget test per guidance state. What was left was a real gap: **`phone_wrong_angle` was a contract key with copy, a slot in `Hint.all` and a widget test, and nothing in either engine that could ever emit it.** The strings lint checks that every key *has* copy, not that anything *produces* it, so it would have shipped as a permanently silent hint. It now fires on a foreshortened torso — shoulder-to-hip distance under 0.8× shoulder width, which is scale-invariant and, unlike a frame-width fraction, can tell a head-on prone body from a standing one. Ordered **before** the tilt gate on purpose: a head-on torso projects to near-vertical and tilt would tell someone already in a plank to get into a plank. Six new tests including the `kneePushup` ankle exemption asserted both ways — that it reaches ready with the feet entirely absent, and that the exemption lives in the profile rather than in the evaluator. Ported to Kotlin; **parity fixture passed unchanged**. |
+
 ## Seed coverage against the build plan
 
 What the seeded code already delivers, and what each task still owes. "Partial"
@@ -67,13 +69,13 @@ means the seed is a real head start but the task is not closeable on it alone.
 
 ## STOPPING POINT
 
-**Resume at P2-18** (pushup calibration and framing guide — check how much P2-10 already covers). Then P2-19, P2-20. Phase 3 (iOS) and
+**Resume at P2-19** (landmark corpus recorder). Then P2-20, and Phase 2 is done. Phase 3 (iOS) and
 Phase 4 remain untouched.
 
-**Green:** 731 Dart tests, 54 Kotlin, `bash tool/verify.sh` exit 0. Debug and
+**Green:** 736 Dart tests, 54 Kotlin, `bash tool/verify.sh` exit 0. Debug and
 release APKs build.
 
-**Done:** Phase S, Phase 0, Phase 1, P2-1 – P2-16 (P2-14's measurements excepted), and P2-17 (pulled forward
+**Done:** Phase S, Phase 0, Phase 1, P2-1 – P2-18 (P2-14's measurements excepted), and P2-17 (pulled forward
 before the Kotlin port so the port was written once against a settled shape).
 
 **BLOCKED-DEVICE:** the camera runtime — preview surface, real FPS, CameraX

@@ -256,16 +256,109 @@ void main() {
       // placement the strategy doc blames for ~61% detection.
       final c = CalibrationEvaluator(pushup);
 
+      // Wide across the frame but with almost no vertical extent: the body is
+      // fully in view from the side, and the camera is level with it. Width
+      // has to stay large here or this becomes the head-on case instead, and
+      // the two have opposite fixes.
       final flat = frame(
         0,
         prone: true,
         overrides: <int, Landmark>{
-          for (final i in pushup.requiredLandmarks)
-            i: Landmark(x: 0.3 + i * 0.01, y: 0.50, confidence: 0.9),
+          for (final (n, i) in pushup.requiredLandmarks.indexed)
+            i: Landmark(
+              x: 0.08 + n * 0.07,
+              y: 0.50 + (n.isEven ? 0.002 : 0),
+              confidence: 0.9,
+            ),
         },
       );
 
       expect(c.evaluate(flat).hint, Hint.phoneTooLow);
+    });
+
+    test('a head-on view says to move the phone to the side', () {
+      // Looking down the body's own axis is the placement the strategy doc
+      // blames for ~61% detection against ~86% at a diagonal: the near limbs
+      // occlude the far ones completely and the side lock becomes a coin toss.
+      // Until this task `phone_wrong_angle` was a contract key with copy and
+      // nothing that could ever emit it.
+      final c = CalibrationEvaluator(pushup);
+
+      final headOn = frame(
+        0,
+        prone: true,
+        overrides: <int, Landmark>{
+          // Shoulders at their widest, torso projecting to almost nothing:
+          // the body recedes away from the camera rather than lying across
+          // the view.
+          Lm.leftShoulder: const Landmark(x: 0.40, y: 0.50, confidence: 0.9),
+          Lm.rightShoulder: const Landmark(x: 0.60, y: 0.50, confidence: 0.9),
+          Lm.leftHip: const Landmark(x: 0.45, y: 0.55, confidence: 0.9),
+          Lm.rightHip: const Landmark(x: 0.55, y: 0.55, confidence: 0.9),
+        },
+      );
+
+      expect(c.evaluate(headOn).hint, Hint.phoneWrongAngle);
+    });
+
+    test('the side view is not mistaken for the head-on one', () {
+      // The two faults have opposite corrections, so a false positive here
+      // would send someone with good placement off to the side and make it
+      // worse. The default prone fixture is a proper diagonal view.
+      final c = CalibrationEvaluator(pushup);
+
+      expect(
+        c.evaluate(frame(0, prone: true)).hint,
+        isNot(Hint.phoneWrongAngle),
+      );
+      expect(c.evaluate(frame(1500, prone: true)).ready, isTrue);
+    });
+
+    test('knee pushups reach ready with the feet entirely absent', () {
+      // Not just "no ankle complaint" — the variant has to actually be
+      // startable, which is the thing a user would notice.
+      final c = CalibrationEvaluator(
+        ExerciseProfile.of(ExerciseType.kneePushup),
+      );
+
+      PoseFrame noFeet(int t) => frame(
+        t,
+        prone: true,
+        overrides: <int, Landmark>{
+          Lm.leftAnkle: const Landmark(x: 0, y: 0, confidence: 0),
+          Lm.rightAnkle: const Landmark(x: 0, y: 0, confidence: 0),
+        },
+      );
+
+      expect(c.evaluate(noFeet(0)).ready, isFalse);
+      expect(c.evaluate(noFeet(1500)).ready, isTrue);
+    });
+
+    test('the ankle exemption is in the profile, not in the evaluator', () {
+      // The evaluator asks the profile what it requires. Hard-coding the
+      // variant here would put the same knowledge in two places, and the
+      // Kotlin port would have to reproduce whichever one happened to be live.
+      final knee = ExerciseProfile.of(ExerciseType.kneePushup);
+
+      expect(knee.requiredLandmarks, isNot(contains(Lm.leftAnkle)));
+      expect(knee.requiredLandmarks, isNot(contains(Lm.rightAnkle)));
+      expect(pushup.requiredLandmarks, contains(Lm.leftAnkle));
+      expect(pushup.requiredLandmarks, contains(Lm.rightAnkle));
+    });
+
+    test('wrists are required, because the elbow signal needs them', () {
+      // The elbow angle is shoulder-elbow-wrist. A missing wrist is a missing
+      // counting signal, not a cosmetic gap.
+      for (final type in <ExerciseType>[
+        ExerciseType.pushup,
+        ExerciseType.kneePushup,
+      ]) {
+        final p = ExerciseProfile.of(type);
+        expect(p.requiredLandmarks, contains(Lm.leftWrist), reason: type.name);
+        expect(p.requiredLandmarks, contains(Lm.rightWrist), reason: type.name);
+        expect(p.requiredLandmarks, contains(Lm.leftHip), reason: type.name);
+        expect(p.requiredLandmarks, contains(Lm.rightHip), reason: type.name);
+      }
     });
   });
 
@@ -278,6 +371,7 @@ void main() {
         Hint.feetNotInFrame,
         Hint.getIntoPosition,
         Hint.phoneTooLow,
+        Hint.phoneWrongAngle,
       ]) {
         expect(Hint.all, contains(hint));
       }

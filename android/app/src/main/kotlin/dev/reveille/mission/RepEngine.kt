@@ -163,6 +163,7 @@ data class ExerciseProfile(
         const val LOW_LIGHT_CONFIDENCE_CEILING = 0.25
         const val TOO_CLOSE_BODY_HEIGHT_FRACTION = 0.98
         const val PRONE_TILT_CEILING_DEGREES = 40.0
+        const val PRONE_MIN_TORSO_TO_SHOULDER_RATIO = 0.8
         const val PRONE_MIN_HEIGHT_FRACTION = 0.12
         const val PUSHUP_FULL_DISPLACEMENT_TORSO_FRACTION = 0.45
         const val PUSHUP_SIGNAL_DISAGREEMENT_LIMIT = 0.45

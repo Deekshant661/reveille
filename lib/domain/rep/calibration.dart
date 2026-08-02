@@ -157,6 +157,17 @@ class CalibrationEvaluator {
       return feetMissing ? Hint.feetNotInFrame : Hint.outOfFrame;
     }
 
+    // Checked **before** the tilt gate, and the order is load-bearing. Seen
+    // head-on the torso projects to almost nothing, so the shoulder-hip line
+    // reads as near-vertical and the tilt gate would call it "get into
+    // position" — telling someone already in a plank to get into a plank.
+    // Standing bodies have a long torso and pass this check untouched, so they
+    // still reach the tilt gate and still get the right hint.
+    final foreshortening = _torsoToShoulderRatio(frame);
+    if (foreshortening != null && foreshortening < proneMinTorsoRatio) {
+      return Hint.phoneWrongAngle;
+    }
+
     final tilt = _shoulderHipTiltDegrees(frame);
     if (tilt == null) return Hint.outOfFrame;
 
@@ -177,6 +188,8 @@ class CalibrationEvaluator {
   static const double proneTiltCeiling = proneTiltCeilingDegrees;
 
   static const double proneMinHeight = proneMinHeightFraction;
+
+  static const double proneMinTorsoRatio = proneMinTorsoToShoulderRatio;
 
   List<int> _lowConfidenceLandmarks(PoseFrame frame) => <int>[
     for (final index in profile.requiredLandmarks)
@@ -199,6 +212,24 @@ class CalibrationEvaluator {
 
     if (seen < 2) return null;
     return bottom - top;
+  }
+
+  /// Shoulder-to-hip distance as a multiple of shoulder width.
+  ///
+  /// Scale-invariant by construction: both terms grow and shrink together as
+  /// the phone moves, so the ratio measures viewing angle and nothing else.
+  double? _torsoToShoulderRatio(PoseFrame frame) {
+    final shoulderWidth = distance(
+      frame[Lm.leftShoulder],
+      frame[Lm.rightShoulder],
+    );
+    if (shoulderWidth < 1e-4) return null;
+
+    final torso = distance(
+      midpoint(frame[Lm.leftShoulder], frame[Lm.rightShoulder]),
+      midpoint(frame[Lm.leftHip], frame[Lm.rightHip]),
+    );
+    return torso / shoulderWidth;
   }
 
   /// Angle of the shoulder–hip line away from horizontal, in degrees.

@@ -154,6 +154,22 @@ const proneTiltCeilingDegrees = 40.0;
 /// placement docs/06_PUSHUP_STRATEGY.md identifies as the main accuracy lever.
 const proneMinHeightFraction = 0.12;
 
+/// Shoulder-to-hip distance as a multiple of shoulder width, below which the
+/// camera is looking down the body's own axis.
+///
+/// This is the head-on / foot-on view, the placement docs/06_PUSHUP_STRATEGY.md
+/// blames for ~61% detection against ~86% at a diagonal — the near limbs
+/// occlude the far ones completely and the side lock becomes a coin toss. The
+/// fix is to move the phone to the side, a different instruction from propping
+/// it higher, so it gets its own hint.
+///
+/// A ratio rather than a raw frame fraction, because the two quantities scale
+/// together with distance: how far the phone sits from the athlete cancels out,
+/// exactly as it does for the displacement signal. Seen from the side the torso
+/// is long and the shoulders nearly coincide; seen head-on the torso projects
+/// to almost nothing while the shoulders are at their widest.
+const proneMinTorsoToShoulderRatio = 0.8;
+
 const pushupFullDisplacementTorsoFraction = 0.45;
 
 /// How far the elbow-flexion and shoulder-displacement depths may diverge

@@ -591,3 +591,35 @@ and the depth readout on the top line are otherwise two different things with
 the same label on one instrument panel.
 
 Reversible: yes.
+
+## 2026-08-02 — P2-18 — `phone_wrong_angle` gets an emitter, gated on torso-to-shoulder ratio
+Options considered:
+- Leave the key unemitted. Every other guidance state P2-18 names was already
+  covered by P2-10, and nothing was failing.
+- Gate on the body's horizontal extent as a fraction of frame width.
+- Gate on shoulder-to-hip distance as a multiple of shoulder width.
+
+Chose: the third. `phone_wrong_angle` was a contract key with copy in
+`strings.dart`, a place in `Hint.all`, and a widget test — and **nothing that
+could ever produce it**. The strings test checks that every key has copy, not
+that any code path emits it, so it would have shipped as a permanently silent
+hint. P2-18 names "Move the phone to your side" as required guidance, and the
+head-on view is the placement `docs/06_PUSHUP_STRATEGY.md` blames for ~61%
+detection against ~86% at a diagonal, so it is the one worth catching.
+
+Frame-width fraction was tried and rejected: it cannot tell a head-on prone body
+from a standing one, because both are narrow. The ratio can — seen from the side
+the torso is long and the shoulders nearly coincide, seen head-on the torso
+projects to almost nothing while the shoulders are at their widest — and it is
+scale-invariant for the same reason the displacement signal is, so how far the
+phone sits from the athlete cancels out.
+
+The check runs **before** the tilt gate, deliberately. A head-on torso projects
+to near-vertical, so tilt would classify it as "get into position" — telling
+someone already in a plank to get into a plank. Standing bodies have a long
+torso, pass the ratio check untouched, and still reach the tilt gate. Both
+orderings are pinned by tests.
+
+Ported to Kotlin in the same commit; parity fixture passed unchanged.
+
+Reversible: yes.
