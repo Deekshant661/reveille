@@ -74,6 +74,8 @@ Claude Code appends one row per completed task. Do not edit by hand.
 
 | Wiring sweep (pre-Phase-5) | DONE | `lib/router.dart`, `lib/ui/screens/{mission/mission_route,onboarding/onboarding_route,stats/stats_route,alarm_list/alarm_list_route}.dart`, `lib/ui/screens/alarm_list/alarm_list_screen.dart`, `lib/data/providers.dart`, `lib/l10n/strings.dart`, `test/ui/{route_coverage,mission_route,app_scaffold}_test.dart`, `test/support/app_harness.dart`, `integration_test/screen_walk_test.dart` | **Five more screens were unreachable**, on top of the two the first integration test found. `Routes.mission`, `Routes.stats` and `Routes.onboarding` were declared and never registered. Worst two: **the core loop** — `RingRoute.onStart` defaulted to `() {}`, so the alarm rang, the user pressed the only control on screen and nothing happened — and **first run granted no permissions**, because `onboardingComplete` had been persisted since P1-2 and *nothing ever read it*, so a fresh install landed on the alarm list with no camera or exact-alarm permission. Added four route wrappers, registered all three paths, wired Start to `/mission/:id`, added a stats control, and made `onStart` **required** so a no-op default is unrepresentable. Found a third bug doing it: mission teardown `await`ed the event-stream cancel, so a wedged native side would block `stop` and `dismiss` and leave the alarm ringing — the exact failure `MissionController` exists to prevent, undone by an await one layer above it. Now `unawaited`. **Two new guards**: `route_coverage_test.dart` reads the source and fails if a `Routes` constant is unregistered or a screen has no route and no stated exemption; `screen_walk_test.dart` walks every reachable screen at **411dp and 360dp** (widget tests use 500dp — the gap that hid three overflows) and fails on any layout exception. 900 Dart tests, 15 walk cases, 8 mission-route cases. |
 
+| Release build fix | DONE | `android/build.gradle.kts`, `DECISIONS.md` | `flutter build apk --release` was **broken by the wiring sweep** and only surfaced on the first attempt to install onto a real phone. Adding `integration_test` as a dev dependency added a Gradle subproject that participates in release builds — Flutter 3.44.8 flags it `dev_dependency: true` but never consults the flag when including subprojects (`configurePlugins` uses `getPluginList()`, and the loader calls `settings.include` unconditionally) — and it declares `androidx.test:runner:1.2+`, a **dynamic** version Gradle cannot resolve from cache past its 24h TTL. So every release build needed a live fetch from `dl.google.com` and died on a DNS blip, reporting a test-runner resolution failure that points nowhere near the cause. Forced `androidx.test:runner`/`monitor` to 1.3.0 (already cached locally, so no download): release builds are now reproducible and work offline. Verified `--split-per-abi` at 38.0 / 45.3 / 48.8 MB. |
+
 ## Seed coverage against the build plan
 
 What the seeded code already delivers, and what each task still owes. "Partial"
@@ -150,6 +152,10 @@ issues.** Debug APK, release APK, split APKs and the App Bundle all build.
 Phase 5 is the human gate. Everything below is what you need to start it.
 
 ### Build the artefacts
+
+Release builds needed a network round trip until the `androidx.test` pin in
+`android/build.gradle.kts` — see the ledger. They work offline now; do not remove
+that `resolutionStrategy` block.
 
 ```bash
 bash tool/verify.sh                             # must be green first

@@ -968,3 +968,43 @@ camera-failure path, which asserts the alarm is dismissed rather than left
 ringing.
 
 Reversible: yes.
+
+## 2026-08-02 — [BUILD] — `androidx.test` pinned, because `integration_test` broke release builds
+Found the hard way: `flutter build apk --release` failed on the user's machine
+with `Could not resolve androidx.test:runner:1.2+`, blocking the first install
+onto a real phone.
+
+Cause, in two parts:
+
+1. **`integration_test` participates in release builds**, despite being a dev
+   dependency and correctly flagged `dev_dependency: true` in
+   `.flutter-plugins-dependencies`. Flutter 3.44.8's Gradle plugin does not
+   consult that flag when including subprojects: `PluginHandler.configurePlugins`
+   iterates `getPluginList()` rather than the `getPluginListWithoutDevDependencies()`
+   that exists right beside it, and `FlutterAppPluginLoaderPlugin` calls
+   `settings.include(":$pluginName")` unconditionally. So `:integration_test` is
+   configured and its **release** variant is built.
+2. **It declares `androidx.test:runner:1.2+`** — a dynamic version. Gradle cannot
+   satisfy those from cache once its 24-hour TTL lapses, so every release build
+   needed a live round trip to `dl.google.com`, and failed outright when DNS was
+   unavailable — with an error naming a test runner, which points nowhere near
+   the actual problem.
+
+Options considered:
+- Remove `integration_test` from `dev_dependencies` and re-add it when running
+  integration tests. Rejected: it would make the two suites that found eight
+  wiring bugs awkward enough to skip.
+- Accept that release builds need network. Rejected: it makes builds
+  non-reproducible and fails at the worst moment for a reason nobody can read.
+- Force concrete versions.
+
+Chose: force, in `android/build.gradle.kts` for all configurations —
+`androidx.test:runner:1.3.0` and `androidx.test:monitor:1.3.0`. Both were
+already in the local Gradle cache, so this needs no download. Release builds are
+now reproducible and work offline.
+
+Verified: `flutter build apk --release --split-per-abi` succeeds (38.0 / 45.3 /
+48.8 MB), and `bash tool/verify.sh` is green.
+
+Reversible: yes — delete the `resolutionStrategy` block. Bump the pins only
+alongside an `integration_test` upgrade that needs it.
