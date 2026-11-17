@@ -193,36 +193,44 @@ abstract final class MissionStrings {
       days == 1 ? '1 day streak' : '$days day streak';
 
   /// Placement guidance for the pushup calibration card.
-  static const String propTitle = 'Prop your phone';
+  static const String propTitle = 'Stand your phone up beside you';
   static const String propBody =
-      'At knee height, off your shoulder, about an arm’s length away.';
-  static const String propSuggestion = 'A water bottle or shoe works.';
+      '1. Upright on the floor against a wall, screen facing you.\n'
+      '2. Lie down side-on to it, about an arm’s length away.\n'
+      '3. Your head, hips and feet must all be on screen.';
+  static const String propSuggestion =
+      'Rather lay the phone flat? Pick “Pushups, phone flat” instead.';
 
   /// Placement guidance for pushups counted with the phone lying down.
-  static const String flatTitle = 'Lay your phone flat';
+  static const String flatTitle = 'Lay your phone flat on the floor';
   static const String flatBody =
-      'On the floor, screen up, under your face. Hold still with arms straight.';
+      '1. Screen up, facing the ceiling.\n'
+      '2. Directly under your face, where your head comes down.\n'
+      '3. Arms straight, and hold still.';
   static const String flatSuggestion =
-      'Then bring your face down to the phone on every rep.';
+      'Lower your face towards the screen on every rep.';
 
   /// Placement guidance for squats. Upright exercises used to get no advice
   /// at all, on the theory that standing in front of a camera is obvious. It
   /// is not: the camera has to see knees and ankles, and a phone at eye level
   /// three feet away sees a torso.
-  static const String squatTitle = 'Prop your phone';
+  static const String squatTitle = 'Stand your phone on the floor';
   static const String squatBody =
-      'Against a wall at knee height, turned side-on to you. Step back until '
-      'your head and feet both fit on screen.';
+      '1. Upright against a wall, screen facing into the room.\n'
+      '2. Face the phone and step back about three paces.\n'
+      '3. Your head and feet must both be on screen.';
   static const String squatSuggestion =
-      'Three or four steps back is usually right.';
+      'Lean it on a book or a shoe if it will not stay upright.';
 
   /// Placement guidance for jumping jacks. Arms overhead is the half of the
   /// rep that leaves the frame first, so the framing test is the hands.
-  static const String jackTitle = 'Prop your phone';
+  static const String jackTitle = 'Stand your phone on the floor';
   static const String jackBody =
-      'Against a wall at knee height, facing you. Step back until your hands '
-      'stay on screen with your arms straight up.';
-  static const String jackSuggestion = 'Leave yourself room to jump.';
+      '1. Upright against a wall, screen facing into the room.\n'
+      '2. Face the phone and step back about four paces.\n'
+      '3. Raise your arms — your hands must stay on screen.';
+  static const String jackSuggestion =
+      'Leave yourself room to jump without hitting anything.';
 
   /// Shown while the stable hold is counting down, and once it is satisfied.
   /// "Get in position" stops being useful the moment they are in position.

@@ -138,14 +138,27 @@ void main() {
   });
 
   group('the pushup placement card', () {
-    testWidgets('names concrete props, because "prop it up" is useless', (
-      tester,
-    ) async {
+    testWidgets('gives numbered steps, not a vague gesture', (tester) async {
+      // "Prop it up" is useless at 5am. Every placement card now answers the
+      // three questions someone actually has: which way up is the phone,
+      // which way is it pointing, and where do I stand.
       await pumpCalibration(tester, exercise: ExerciseType.pushup);
 
       expect(find.text(MissionStrings.propTitle), findsOneWidget);
       expect(find.text(MissionStrings.propSuggestion), findsOneWidget);
-      expect(find.textContaining('water bottle'), findsOneWidget);
+      expect(find.textContaining('Upright on the floor'), findsOneWidget);
+      expect(find.textContaining('screen facing you'), findsOneWidget);
+    });
+
+    testWidgets('every placement card is numbered steps', (tester) async {
+      for (final exercise in ExerciseType.values) {
+        await pumpCalibration(tester, exercise: exercise);
+        expect(
+          find.textContaining('1. '),
+          findsOneWidget,
+          reason: '${exercise.name} must say where the phone goes',
+        );
+      }
     });
 
     testWidgets('squats get their own advice, not the pushup card', (
