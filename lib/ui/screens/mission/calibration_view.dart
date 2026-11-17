@@ -19,6 +19,11 @@ import '../../widgets/utility_label.dart';
 /// Lays out inside whatever the caller gives it — `MissionScreen` owns the
 /// `SafeArea` and padding, because the abort control lives below this view and
 /// the two have to share one column.
+/// How far through the stable hold "in position" starts being shown. Not 1.0:
+/// the engine starts counting the instant the hold completes, so a message
+/// that waited for 1.0 would never be on screen long enough to read.
+const double _almostHeld = 0.6;
+
 class CalibrationView extends StatelessWidget {
   const CalibrationView({
     required this.exercise,
@@ -36,18 +41,56 @@ class CalibrationView extends StatelessWidget {
   final String? hint;
 
   bool get _isProne => exercise.isPushup;
-  bool get _isFlat => exercise == ExerciseType.floorPushup;
+
+  /// Where to put the phone, for this exercise. Every exercise has an answer;
+  /// "stand in front of the camera" is not one a half-asleep person can act
+  /// on, and bad placement is the single biggest cause of a set that will not
+  /// start.
+  (String, String, String) get _placement => switch (exercise) {
+    ExerciseType.floorPushup => (
+      MissionStrings.flatTitle,
+      MissionStrings.flatBody,
+      MissionStrings.flatSuggestion,
+    ),
+    ExerciseType.pushup ||
+    ExerciseType.kneePushup ||
+    ExerciseType.inclinePushup => (
+      MissionStrings.propTitle,
+      MissionStrings.propBody,
+      MissionStrings.propSuggestion,
+    ),
+    ExerciseType.jumpingJack => (
+      MissionStrings.jackTitle,
+      MissionStrings.jackBody,
+      MissionStrings.jackSuggestion,
+    ),
+    ExerciseType.squat => (
+      MissionStrings.squatTitle,
+      MissionStrings.squatBody,
+      MissionStrings.squatSuggestion,
+    ),
+  };
+
+  /// The hold is the only moment the app knows something the user does not:
+  /// that it can see them. Saying so is what turns a camera staring back at
+  /// someone into an instruction they can follow.
+  String get _heading {
+    if (holdProgress <= 0) return MissionStrings.getInPosition;
+    if (holdProgress >= _almostHeld) return MissionStrings.inPosition;
+    return MissionStrings.holdStill;
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = ReveilleColors.of(context);
     final guidance = HintStrings.of(hint) ?? MissionStrings.getInPosition;
+    final (title, body, suggestion) = _placement;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         UtilityLabel(
-          MissionStrings.getInPosition,
+          _heading,
           color: colors.sodium,
           textAlign: TextAlign.center,
         ),
@@ -69,10 +112,8 @@ class CalibrationView extends StatelessWidget {
             ),
           ),
         ),
-        if (_isProne || _isFlat) ...<Widget>[
-          const Gap.s4(),
-          _PlacementCard(flat: _isFlat),
-        ],
+        const Gap.s4(),
+        _PlacementCard(title: title, body: body, suggestion: suggestion),
         const Gap.s4(),
         Text(
           guidance,
@@ -89,10 +130,15 @@ class CalibrationView extends StatelessWidget {
 /// Named props, deliberately: "prop your phone up" is useless advice at 5am,
 /// and placement is the single biggest lever on pushup accuracy.
 class _PlacementCard extends StatelessWidget {
-  const _PlacementCard({required this.flat});
+  const _PlacementCard({
+    required this.title,
+    required this.body,
+    required this.suggestion,
+  });
 
-  /// The phone lies on the floor instead of being propped beside the body.
-  final bool flat;
+  final String title;
+  final String body;
+  final String suggestion;
 
   @override
   Widget build(BuildContext context) {
@@ -109,19 +155,17 @@ class _PlacementCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              flat ? MissionStrings.flatTitle : MissionStrings.propTitle,
+              title,
               style: ReveilleType.bodyStrong.copyWith(color: colors.chalk),
             ),
             const Gap.s2(),
             Text(
-              flat ? MissionStrings.flatBody : MissionStrings.propBody,
+              body,
               style: ReveilleType.bodySm.copyWith(color: colors.chalk),
             ),
             const Gap.s2(),
             Text(
-              flat
-                  ? MissionStrings.flatSuggestion
-                  : MissionStrings.propSuggestion,
+              suggestion,
               style: ReveilleType.bodySm.copyWith(color: colors.chalkMute),
             ),
           ],

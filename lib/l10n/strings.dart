@@ -201,6 +201,30 @@ abstract final class MissionStrings {
       'On the floor, screen up, under your face. Hold still with arms straight.';
   static const String flatSuggestion =
       'Then bring your face down to the phone on every rep.';
+
+  /// Placement guidance for squats. Upright exercises used to get no advice
+  /// at all, on the theory that standing in front of a camera is obvious. It
+  /// is not: the camera has to see knees and ankles, and a phone at eye level
+  /// three feet away sees a torso.
+  static const String squatTitle = 'Prop your phone';
+  static const String squatBody =
+      'Against a wall at knee height, turned side-on to you. Step back until '
+      'your head and feet both fit on screen.';
+  static const String squatSuggestion =
+      'Three or four steps back is usually right.';
+
+  /// Placement guidance for jumping jacks. Arms overhead is the half of the
+  /// rep that leaves the frame first, so the framing test is the hands.
+  static const String jackTitle = 'Prop your phone';
+  static const String jackBody =
+      'Against a wall at knee height, facing you. Step back until your hands '
+      'stay on screen with your arms straight up.';
+  static const String jackSuggestion = 'Leave yourself room to jump.';
+
+  /// Shown while the stable hold is counting down, and once it is satisfied.
+  /// "Get in position" stops being useful the moment they are in position.
+  static const String holdStill = 'Hold still';
+  static const String inPosition = 'In position — starting';
 }
 
 /// Form hints.

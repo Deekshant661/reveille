@@ -148,12 +148,34 @@ void main() {
       expect(find.textContaining('water bottle'), findsOneWidget);
     });
 
-    testWidgets('is absent for squats, which need no placement advice', (
+    testWidgets('squats get their own advice, not the pushup card', (
       tester,
     ) async {
+      // Upright exercises used to get no placement advice at all. A phone at
+      // eye level three feet away sees a torso, the ankles never clear the
+      // confidence floor, and the set never starts.
       await pumpCalibration(tester);
 
-      expect(find.text(MissionStrings.propTitle), findsNothing);
+      expect(find.text(MissionStrings.squatBody), findsOneWidget);
+      expect(find.text(MissionStrings.propBody), findsNothing);
+    });
+
+    testWidgets('jumping jacks are framed on the hands', (tester) async {
+      await pumpCalibration(tester, exercise: ExerciseType.jumpingJack);
+
+      expect(find.text(MissionStrings.jackBody), findsOneWidget);
+    });
+
+    testWidgets('the heading says when the app can see you', (tester) async {
+      // The heading is a UtilityLabel, which upper-cases its copy.
+      await pumpCalibration(tester, progress: 0.3);
+      expect(find.text(MissionStrings.holdStill.toUpperCase()), findsOneWidget);
+
+      await pumpCalibration(tester, progress: 0.9);
+      expect(
+        find.text(MissionStrings.inPosition.toUpperCase()),
+        findsOneWidget,
+      );
     });
   });
 
