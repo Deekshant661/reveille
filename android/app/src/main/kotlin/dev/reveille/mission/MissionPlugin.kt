@@ -120,10 +120,21 @@ class MissionPreviewFactory :
 
 class MissionPreviewView(context: Context) : PlatformView {
     private val previewView = PreviewView(context).apply {
-        // PERFORMANCE mode: a SurfaceView-backed path, which is cheaper than
-        // TextureView and matters on the low-end hardware the FPS budget is
-        // written against.
-        implementationMode = PreviewView.ImplementationMode.PERFORMANCE
+        // COMPATIBLE, not PERFORMANCE, and this is not a preference.
+        //
+        // PERFORMANCE backs the preview with a SurfaceView, which gets its own
+        // window layer. Inside a Flutter AndroidView that layer composites
+        // ABOVE the Flutter surface, so the entire mission UI — the placement
+        // card, the framing silhouette, the rep counter, the abort control —
+        // was drawn underneath the camera feed and invisible on a device. The
+        // screen looked like a bare camera with no controls at all.
+        //
+        // COMPATIBLE uses a TextureView, which draws inside the normal view
+        // hierarchy and composites correctly with the Flutter overlays. It
+        // costs a little more per preview frame; rep detection is unaffected,
+        // because counting runs off the separate ImageAnalysis stream, not
+        // off the preview.
+        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         scaleType = PreviewView.ScaleType.FILL_CENTER
     }
 
