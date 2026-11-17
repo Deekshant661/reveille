@@ -1008,3 +1008,8 @@ Verified: `flutter build apk --release --split-per-abi` succeeds (38.0 / 45.3 /
 
 Reversible: yes — delete the `resolutionStrategy` block. Bump the pins only
 alongside an `integration_test` upgrade that needs it.
+
+## 2026-11-14 — unplanned — Add a flat-phone pushup (`floorPushup`) beside the side-on variants
+Options considered: keep only the propped, side-on placement from docs/06; replace it with a phone lying flat under the face; offer both.
+Chose: both, picked per alarm, because the owner asked for it after finding the propped placement too fiddly. The flat mode counts on how much closer the face gets (eye spacing against the calibrated top), holds a descent through tracking loss at the bottom, and has no body-line check. Thresholds (55 / 87 percent of starting distance) are stated guesses, not yet measured on a device.
+Reversible: yes

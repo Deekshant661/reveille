@@ -49,6 +49,8 @@ abstract final class FormValidator {
       frame,
       lockedSide ?? BodySide.left,
     ),
+    // Only a face is in shot; there is no body line to judge.
+    ExerciseType.floorPushup => FormVerdict.ok,
   };
 
   /// Squats: the shoulder–hip–knee angle.
@@ -57,12 +59,28 @@ abstract final class FormValidator {
   /// sitting down. A deep squat legitimately leans, so the tolerance is
   /// generous — this is meant to catch a good-morning, not to police posture.
   static FormVerdict _squatTorso(ExerciseProfile profile, PoseFrame frame) {
+    // Read from whichever side the camera sees better. It was always the
+    // left, which from the athlete's right is the side hidden behind them.
+    double conf(int a, int b, int c) => frame.minConfidence(<int>[a, b, c]);
+    final left =
+        conf(Lm.leftShoulder, Lm.leftHip, Lm.leftKnee) >=
+        conf(Lm.rightShoulder, Lm.rightHip, Lm.rightKnee);
     final torso = angleAt(
-      frame[Lm.leftShoulder],
-      frame[Lm.leftHip],
-      frame[Lm.leftKnee],
+      frame[left ? Lm.leftShoulder : Lm.rightShoulder],
+      frame[left ? Lm.leftHip : Lm.rightHip],
+      frame[left ? Lm.leftKnee : Lm.rightKnee],
     );
     if (torso == null) return FormVerdict.unknown;
+
+    final shoulderGap = (frame[Lm.leftShoulder].x - frame[Lm.rightShoulder].x)
+        .abs();
+    final torsoLength = distance(
+      frame[left ? Lm.leftShoulder : Lm.rightShoulder],
+      frame[left ? Lm.leftHip : Lm.rightHip],
+    );
+    if (shoulderGap >= squatSideOnShoulderRatio * torsoLength) {
+      return FormVerdict(measured: torso);
+    }
 
     final floor = _uprightTorso - profile.formJointTolerance;
     return torso < floor

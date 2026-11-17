@@ -79,8 +79,18 @@ object MissionPreviewRegistry {
     @Volatile
     private var previewUseCase: Preview? = null
 
+    /**
+     * Told when a preview arrives. Without it, "whichever arrives second finds
+     * the other" was only true in one direction: a service that bound the
+     * camera before the view existed never learned about the view, and the
+     * mission ran against a black screen.
+     */
+    @Volatile
+    var onRegistered: (() -> Unit)? = null
+
     fun register(preview: Preview) {
         previewUseCase = preview
+        onRegistered?.invoke()
     }
 
     fun clear() {

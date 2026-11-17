@@ -52,6 +52,7 @@ abstract final class Fmt {
     ExerciseType.pushup => ExerciseStrings.pushup,
     ExerciseType.kneePushup => ExerciseStrings.kneePushup,
     ExerciseType.inclinePushup => ExerciseStrings.inclinePushup,
+    ExerciseType.floorPushup => ExerciseStrings.floorPushup,
   };
 
   /// `7h 12m` — the gap to the next alarm.

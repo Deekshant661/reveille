@@ -373,6 +373,7 @@ object FormValidator {
     ): FormVerdict = when (profile.type) {
         "squat" -> squatTorso(profile, frame)
         "jumpingJack" -> jackHalfRep(frame)
+        "floorPushup" -> FormVerdict()
         else -> pushupBodyLine(profile, frame, lockedSide ?: BodySide.LEFT)
     }
 
@@ -478,9 +479,59 @@ interface SignalProvider {
             sideLock: SideLock,
         ): SignalProvider = if (profile.usesSignalFusion) {
             FusedSignalProvider(profile, sideLock)
+        } else if (profile.usesApparentSize) {
+            ApparentSizeSignalProvider(profile)
         } else {
             SingleAngleSignalProvider(profile)
         }
+    }
+}
+
+/** Port of Dart's `ApparentSizeSignalProvider`: phone flat under the face. */
+class ApparentSizeSignalProvider(
+    private val profile: ExerciseProfile,
+) : SignalProvider {
+    private var baseline: Double? = null
+    private var lastPercent: Double? = null
+
+    override val lastPrimaryAngle: Double? get() = lastPercent
+    override val lastSignals: Map<String, Double> get() = emptyMap()
+
+    override fun observe(frame: PoseFrame) = Unit
+
+    override fun calibrate(frame: PoseFrame) {
+        baseline = size(frame)
+    }
+
+    override fun reset() {
+        baseline = null
+        lastPercent = null
+    }
+
+    override fun read(frame: PoseFrame): SignalReading {
+        val size = size(frame)
+        val base = baseline
+        if (size == null || base == null) {
+            lastPercent = null
+            return SignalReading()
+        }
+
+        val percent = 100 * base / size
+        lastPercent = percent
+
+        val span = profile.upThreshold - profile.downThreshold
+        val depth = ((profile.upThreshold - percent) / span).coerceIn(0.0, 1.0)
+
+        return SignalReading(
+            depth = depth,
+            confidence = frame.minConfidence(profile.requiredLandmarks),
+        )
+    }
+
+    private fun size(frame: PoseFrame): Double? {
+        val pair = profile.primaryJoints.first()
+        val size = distance(frame[pair.a], frame[pair.c])
+        return if (size < 1e-4) null else size
     }
 }
 
@@ -707,7 +758,7 @@ class RepStateMachine(
 
         if (conf < profile.confidenceFloor) {
             calibration.reset()
-            if (currentPhase == RepPhase.DOWN) {
+            if (currentPhase == RepPhase.DOWN && !profile.holdsDownThroughLoss) {
                 currentPhase = RepPhase.READY
                 descentStartMs = null
             }

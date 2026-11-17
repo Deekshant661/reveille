@@ -25,6 +25,8 @@ import kotlin.math.sqrt
 /** Named indices, matching the 33-point BlazePose / ML Kit topology. */
 object Lm {
     const val NOSE = 0
+    const val LEFT_EYE = 2
+    const val RIGHT_EYE = 5
     const val LEFT_SHOULDER = 11
     const val RIGHT_SHOULDER = 12
     const val LEFT_ELBOW = 13
@@ -151,6 +153,8 @@ data class ExerciseProfile(
     val usesSignalFusion: Boolean = false,
     val elbowWeight: Double = 0.0,
     val displacementWeight: Double = 0.0,
+    val usesApparentSize: Boolean = false,
+    val holdsDownThroughLoss: Boolean = false,
 ) {
     companion object {
         // Tuning constants, mirrored from exercise_profile.dart.
@@ -258,6 +262,22 @@ data class ExerciseProfile(
                 usesSignalFusion = true,
                 elbowWeight = 0.6,
                 displacementWeight = 0.4,
+            ),
+            // Phone flat under the face; see the Dart profile for the why.
+            "floorPushup" to ExerciseProfile(
+                type = "floorPushup",
+                downThreshold = 55.0,
+                upThreshold = 87.0,
+                minRepMs = 600,
+                maxRepMs = 10000,
+                confidenceFloor = 0.5,
+                requiredLandmarks = setOf(Lm.NOSE, Lm.LEFT_EYE, Lm.RIGHT_EYE),
+                formJointTolerance = 0.0,
+                primaryJoints = listOf(
+                    JointTriple(Lm.LEFT_EYE, Lm.NOSE, Lm.RIGHT_EYE),
+                ),
+                usesApparentSize = true,
+                holdsDownThroughLoss = true,
             ),
         )
 

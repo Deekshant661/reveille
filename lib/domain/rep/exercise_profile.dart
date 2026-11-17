@@ -5,7 +5,8 @@ enum ExerciseType {
   jumpingJack,
   pushup,
   kneePushup,
-  inclinePushup;
+  inclinePushup,
+  floorPushup;
 
   bool get isPushup =>
       this == ExerciseType.pushup ||
@@ -51,6 +52,13 @@ class ExerciseProfile {
     this.usesSignalFusion = false,
     this.elbowWeight = 0.0,
     this.displacementWeight = 0.0,
+    this.usesApparentSize = false,
+    this.holdsDownThroughLoss = false,
+    this.countsUpward = false,
+    this.gatesOnBetterSide = false,
+    this.usesHipDrop = false,
+    this.partialRepHint = 'not_deep_enough',
+    this.tiltCeilingDegrees = proneTiltCeilingDegrees,
   });
 
   final ExerciseType type;
@@ -83,6 +91,39 @@ class ExerciseProfile {
   final bool usesSignalFusion;
   final double elbowWeight;
   final double displacementWeight;
+
+  /// Counts on how big the first primary joint triple's outer pair looks,
+  /// relative to where it started, instead of on an angle. The thresholds are
+  /// then "distance from the camera, as a percentage of the starting
+  /// distance" — 100 at the top, falling as the athlete comes closer.
+  final bool usesApparentSize;
+
+  /// Keeps a descent alive when tracking drops out. Right only where losing
+  /// sight of the athlete at the bottom is what a good rep looks like: a face
+  /// a hand's width from the lens cannot be tracked.
+  final bool holdsDownThroughLoss;
+
+  /// The rep moves the primary angle *up*: rest is [downThreshold], the far
+  /// end is [upThreshold]. Jumping jacks — arms at the sides is where the
+  /// athlete stands waiting, so that has to be the rest position, or the
+  /// first jack of every set is spent finding out which way is up.
+  final bool countsUpward;
+
+  /// Judge tracking on whichever side of the body the camera can see, not on
+  /// both. From side-on the far arm and leg are hidden behind the near ones;
+  /// requiring them is requiring something no camera position can provide.
+  final bool gatesOnBetterSide;
+
+  /// Also read depth from how far the hips have dropped towards the ankles.
+  /// A knee angle is a 2D projection and all but vanishes when the camera
+  /// faces the athlete; hip height survives any camera yaw.
+  final bool usesHipDrop;
+
+  /// What to tell someone whose rep turned back short of full depth.
+  final String partialRepHint;
+
+  /// How far from horizontal the shoulder-hip line may be at calibration.
+  final double tiltCeilingDegrees;
 
   double get hysteresisGap => upThreshold - downThreshold;
 
@@ -122,6 +163,13 @@ class ExerciseProfile {
     usesSignalFusion: usesSignalFusion,
     elbowWeight: elbowWeight,
     displacementWeight: displacementWeight,
+    usesApparentSize: usesApparentSize,
+    holdsDownThroughLoss: holdsDownThroughLoss,
+    countsUpward: countsUpward,
+    gatesOnBetterSide: gatesOnBetterSide,
+    usesHipDrop: usesHipDrop,
+    partialRepHint: partialRepHint,
+    tiltCeilingDegrees: tiltCeilingDegrees,
   );
 }
 
@@ -136,6 +184,55 @@ const _pushupDown = 100.0; // elbow angle at bottom
 const _pushupUp = 155.0; // elbow angle at top
 const _jackDown = 30.0; // shoulder abduction, arms at sides
 const _jackUp = 140.0; // shoulder abduction, arms overhead
+const _floorPushupDown = 55.0; // face at 55% of its starting distance
+const _floorPushupUp = 87.0; // face back to 87% of its starting distance
+
+// --- Cycle detection (rep_cycle.dart). Depth is 0 at rest, 1 at the profile's
+// full-depth angle. A rep is an excursion away from the athlete's own resting
+// level and most of the way back; the absolute figures are sanity floors.
+
+/// How far past their own resting level counts as having started a rep.
+const cycleEnterProminence = 0.45;
+
+/// The shallowest peak that still counts. 0.8 is a 112 degree knee or a 111
+/// degree elbow: within a dozen degrees of textbook, and well clear of a
+/// half rep.
+const cycleMinPeakDepth = 0.8;
+
+/// A rep is complete once this fraction of its own excursion remains.
+const cycleReturnFraction = 0.35;
+
+/// ...and never while still deeper than this, however deep the peak was.
+const cycleReturnCeiling = 0.5;
+
+/// Within this of the resting level is "at the top".
+const cycleNearTop = 0.1;
+
+/// Tracking may drop out this long without cancelling a rep or a calibration
+/// hold. Two or three frames at 15 fps.
+const trackingLossGraceMs = 400;
+
+/// A form fault must persist this long before it voids a rep or is shown.
+const formFaultHoldMs = 300;
+
+// --- Landmark smoothing (landmark_smoother.dart): a One Euro filter.
+const smoothingMinCutoffHz = 1.0;
+const smoothingBeta = 3.0;
+const smoothingDerivativeCutoffHz = 1.0;
+
+/// Below this a landmark is absent, not noisy: its filter restarts.
+const smoothingResetConfidence = 0.1;
+
+/// Hips this fraction closer to the ankles than when standing is a full squat.
+const squatHipDropAtDepth = 0.25;
+
+/// Shoulders narrower than this fraction of the torso means the camera is
+/// side-on. The squat torso check only runs then: from the front the thigh
+/// points at the lens and the hip angle it measures is noise.
+const squatSideOnShoulderRatio = 0.35;
+
+/// An incline pushup on a bed or chair is steep; a standing body is 90.
+const inclineTiltCeilingDegrees = 60.0;
 
 /// A full pushup moves the shoulder roughly 0.35-0.6 torso lengths. This is the
 /// figure the normalised displacement signal is divided by to reach a 0..1
@@ -220,7 +317,21 @@ const calibrationMinRangeDegrees = 25.0;
 /// the user must match their single best rep exactly, every rep, forever.
 const calibrationMarginDegrees = 5.0;
 
-const pushupFullDisplacementTorsoFraction = 0.45;
+// Was 0.45, which is chest-to-floor and contradicted the elbow threshold: an
+// arm bent to 100 degrees has lowered the shoulder about a quarter of a torso
+// length (upper arm 0.186 and forearm 0.146 of height, torso 0.29), so the two
+// signals disagreed by design at the bottom of every honest rep.
+const pushupFullDisplacementTorsoFraction = 0.28;
+
+/// The fused pushup depth may run at most this far ahead of the weaker of
+/// its two signals. A real rep bends the elbow *and* lowers the shoulder;
+/// jitter moves one of them at a time, and averaging let that through.
+const pushupCorroborationSlack = 0.15;
+
+/// How quickly a resting baseline follows the athlete when they stand taller
+/// or press higher than it, per frame. Slow on purpose: jumping straight to
+/// each new extreme lets noise ratchet the baseline away from the truth.
+const baselineFollow = 0.05;
 
 /// How far the elbow-flexion and shoulder-displacement depths may diverge
 /// before the frame is treated as `signals_disagree` and refused.
@@ -285,6 +396,9 @@ const _kneePushupLandmarks = <int>{
   Lm.rightKnee,
 };
 
+/// Phone flat on the floor: only the face is ever in shot.
+const _floorPushupLandmarks = <int>{Lm.nose, Lm.leftEye, Lm.rightEye};
+
 final Map<ExerciseType, ExerciseProfile> _profiles = {
   ExerciseType.squat: const ExerciseProfile(
     type: ExerciseType.squat,
@@ -294,11 +408,15 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
     maxRepMs: 8000,
     confidenceFloor: 0.5,
     requiredLandmarks: _squatLandmarks,
-    formJointTolerance: 35,
+    // 35 degrees of hip angle is the floor. A deep squat seen side-on closes
+    // the hip to 45-60, and the old floor of 55 voided exactly those reps.
+    formJointTolerance: 55,
     primaryJoints: <JointTriple>[
       JointTriple(Lm.leftHip, Lm.leftKnee, Lm.leftAnkle),
       JointTriple(Lm.rightHip, Lm.rightKnee, Lm.rightAnkle),
     ],
+    gatesOnBetterSide: true,
+    usesHipDrop: true,
   ),
   ExerciseType.jumpingJack: const ExerciseProfile(
     type: ExerciseType.jumpingJack,
@@ -313,6 +431,8 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
       JointTriple(Lm.leftHip, Lm.leftShoulder, Lm.leftWrist),
       JointTriple(Lm.rightHip, Lm.rightShoulder, Lm.rightWrist),
     ],
+    countsUpward: true,
+    partialRepHint: 'arms_not_up',
   ),
   ExerciseType.pushup: const ExerciseProfile(
     type: ExerciseType.pushup,
@@ -326,6 +446,7 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
     formJointTolerance: 25, // body line, tight — this is the sag/pike gate
     requiresSideLock: true,
     usesSignalFusion: true,
+    gatesOnBetterSide: true,
     elbowWeight: 0.5,
     displacementWeight: 0.5,
   ),
@@ -340,6 +461,7 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
     formJointTolerance: 30,
     requiresSideLock: true,
     usesSignalFusion: true,
+    gatesOnBetterSide: true,
     elbowWeight: 0.5,
     displacementWeight: 0.5,
   ),
@@ -352,9 +474,27 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
     confidenceFloor: 0.4,
     requiredLandmarks: _pushupLandmarks,
     formJointTolerance: 35, // relaxed: torso is angled by design
+    tiltCeilingDegrees: inclineTiltCeilingDegrees,
     requiresSideLock: true,
     usesSignalFusion: true,
+    gatesOnBetterSide: true,
     elbowWeight: 0.6,
     displacementWeight: 0.4,
+  ),
+  // The phone lies flat under the face and the rep is read from how much
+  // closer the face gets. No body-line check is possible from there — the
+  // user chose easy placement over strict form, and the picker says so.
+  ExerciseType.floorPushup: const ExerciseProfile(
+    type: ExerciseType.floorPushup,
+    downThreshold: _floorPushupDown,
+    upThreshold: _floorPushupUp,
+    minRepMs: 600,
+    maxRepMs: 10000,
+    confidenceFloor: 0.5,
+    requiredLandmarks: _floorPushupLandmarks,
+    formJointTolerance: 0,
+    primaryJoints: <JointTriple>[JointTriple(Lm.leftEye, Lm.nose, Lm.rightEye)],
+    usesApparentSize: true,
+    holdsDownThroughLoss: true,
   ),
 };

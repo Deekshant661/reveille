@@ -36,6 +36,7 @@ const _$ExerciseTypeEnumMap = {
   ExerciseType.pushup: 'pushup',
   ExerciseType.kneePushup: 'kneePushup',
   ExerciseType.inclinePushup: 'inclinePushup',
+  ExerciseType.floorPushup: 'floorPushup',
 };
 
 const _$MissionOutcomeEnumMap = {

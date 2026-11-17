@@ -41,6 +41,12 @@ abstract interface class SignalProvider {
 
   void reset();
 
+  /// Take [frame] as the new resting position. Called when a "rep" has been
+  /// stuck at depth for longer than any rep lasts, which means the baseline
+  /// is wrong (the phone settled, the athlete moved) rather than that someone
+  /// is holding the bottom of a squat for ten seconds.
+  void rebaseline(PoseFrame frame);
+
   SignalReading read(PoseFrame frame);
 
   /// The primary joint angle from the most recent [read], in degrees.
@@ -63,7 +69,73 @@ abstract interface class SignalProvider {
     SideLock sideLock,
   ) => profile.usesSignalFusion
       ? FusedSignalProvider(profile: profile, sideLock: sideLock)
+      : profile.usesApparentSize
+      ? ApparentSizeSignalProvider(profile)
       : SingleAngleSignalProvider(profile);
+}
+
+/// Pushups with the phone flat on the floor: how much closer the face is than
+/// when the athlete held still at the top.
+///
+/// Apparent size is inversely proportional to distance, so `baseline / size`
+/// is the fraction of the starting distance left. It is reported as a
+/// percentage so the profile's thresholds, the hysteresis checks and personal
+/// calibration all treat it exactly like a joint angle.
+class ApparentSizeSignalProvider implements SignalProvider {
+  ApparentSizeSignalProvider(this.profile);
+
+  final ExerciseProfile profile;
+
+  double? _baseline;
+  double? _lastPercent;
+
+  @override
+  double? get lastPrimaryAngle => _lastPercent;
+
+  @override
+  Map<String, double> get lastSignals => const <String, double>{};
+
+  @override
+  void observe(PoseFrame frame) {}
+
+  @override
+  void calibrate(PoseFrame frame) => _baseline = _size(frame);
+
+  @override
+  void rebaseline(PoseFrame frame) => calibrate(frame);
+
+  @override
+  void reset() {
+    _baseline = null;
+    _lastPercent = null;
+  }
+
+  @override
+  SignalReading read(PoseFrame frame) {
+    final size = _size(frame);
+    final baseline = _baseline;
+    if (size == null || baseline == null) {
+      _lastPercent = null;
+      return SignalReading.unusable;
+    }
+
+    final percent = 100 * baseline / size;
+    _lastPercent = percent;
+
+    final span = profile.upThreshold - profile.downThreshold;
+    final depth = ((profile.upThreshold - percent) / span).clamp(0.0, 1.0);
+
+    return SignalReading(
+      depth: depth,
+      confidence: frame.minConfidence(profile.requiredLandmarks),
+    );
+  }
+
+  double? _size(PoseFrame frame) {
+    final pair = profile.primaryJoints.first;
+    final size = distance(frame[pair.a], frame[pair.c]);
+    return size < 1e-4 ? null : size;
+  }
 }
 
 /// Squats and jumping jacks: one joint angle, mapped onto the depth scale.
@@ -77,6 +149,11 @@ class SingleAngleSignalProvider implements SignalProvider {
 
   double? _lastAngle;
 
+  /// Hip-to-ankle height when standing, as a fraction of the frame. Drifts
+  /// up towards taller readings, so calibrating with soft knees corrects
+  /// itself once the athlete stands up straight.
+  double? _standingLeg;
+
   @override
   double? get lastPrimaryAngle => _lastAngle;
 
@@ -84,13 +161,19 @@ class SingleAngleSignalProvider implements SignalProvider {
   Map<String, double> get lastSignals => const <String, double>{};
 
   @override
-  void calibrate(PoseFrame frame) {}
+  void calibrate(PoseFrame frame) => _standingLeg = _legHeight(frame);
+
+  @override
+  void rebaseline(PoseFrame frame) => calibrate(frame);
 
   @override
   void observe(PoseFrame frame) {}
 
   @override
-  void reset() => _lastAngle = null;
+  void reset() {
+    _lastAngle = null;
+    _standingLeg = null;
+  }
 
   @override
   SignalReading read(PoseFrame frame) {
@@ -99,7 +182,15 @@ class SingleAngleSignalProvider implements SignalProvider {
     if (angle == null) return SignalReading.unusable;
 
     final span = profile.upThreshold - profile.downThreshold;
-    final depth = ((profile.upThreshold - angle) / span).clamp(0.0, 1.0);
+    final travelled = profile.countsUpward
+        ? angle - profile.downThreshold
+        : profile.upThreshold - angle;
+    var depth = (travelled / span).clamp(0.0, 1.0);
+
+    // Whichever signal sees more depth wins. Side-on they agree; front-on the
+    // knee angle barely moves and the hips are the only honest witness.
+    final hipDrop = profile.usesHipDrop ? _hipDropDepth(frame) : null;
+    if (hipDrop != null && hipDrop > depth) depth = hipDrop;
 
     return SignalReading(
       depth: depth,
@@ -107,19 +198,52 @@ class SingleAngleSignalProvider implements SignalProvider {
     );
   }
 
-  /// Averages the left and right readings, falling back to whichever one is
-  /// measurable. Averaging is right for upright exercises where both sides are
-  /// visible; pushups deliberately do not do this, because occlusion makes the
-  /// far side actively misleading — see docs/06_PUSHUP_STRATEGY.md.
-  double? _primaryAngle(PoseFrame frame) {
-    final readings = <double>[];
+  /// The left and right readings, weighted by how well each side is seen.
+  ///
+  /// A plain average gave a half-hidden far leg the same say as the near one.
+  /// A side whose joints are under the confidence floor now gets no say at
+  /// all, unless neither side clears it — the tracking gate has already
+  /// passed the frame, so something must be read.
+  double? _weighted(
+    PoseFrame frame,
+    double? Function(JointTriple triple) measure,
+  ) {
+    var total = 0.0;
+    var weight = 0.0;
+    double? fallback;
     for (final triple in profile.primaryJoints) {
-      final angle = angleAt(frame[triple.a], frame[triple.b], frame[triple.c]);
-      if (angle != null) readings.add(angle);
+      final value = measure(triple);
+      if (value == null) continue;
+      fallback ??= value;
+      final conf = frame.minConfidence(<int>[triple.a, triple.b, triple.c]);
+      if (conf < profile.confidenceFloor) continue;
+      total += value * conf;
+      weight += conf;
     }
+    return weight > 0 ? total / weight : fallback;
+  }
 
-    if (readings.isEmpty) return null;
-    return readings.reduce((a, b) => a + b) / readings.length;
+  double? _primaryAngle(PoseFrame frame) {
+    return _weighted(frame, (t) => angleAt(frame[t.a], frame[t.b], frame[t.c]));
+  }
+
+  /// Vertical hip-to-ankle distance. Each primary triple is hip-knee-ankle.
+  double? _legHeight(PoseFrame frame) {
+    return _weighted(frame, (t) => frame[t.c].y - frame[t.a].y);
+  }
+
+  double? _hipDropDepth(PoseFrame frame) {
+    final leg = _legHeight(frame);
+    var standing = _standingLeg;
+    if (leg == null) return null;
+    if (standing == null) {
+      standing = leg;
+    } else if (leg > standing) {
+      standing += baselineFollow * (leg - standing);
+    }
+    _standingLeg = standing;
+    if (standing < 1e-4) return null;
+    return ((1 - leg / standing) / squatHipDropAtDepth).clamp(0.0, 1.0);
   }
 }
 
@@ -162,6 +286,9 @@ class FusedSignalProvider implements SignalProvider {
     sideLock.commit();
     _fusion.calibrateBaseline(frame);
   }
+
+  @override
+  void rebaseline(PoseFrame frame) => _fusion.calibrateBaseline(frame);
 
   @override
   void reset() {

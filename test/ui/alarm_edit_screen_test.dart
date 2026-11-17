@@ -4,6 +4,7 @@ import 'package:reveille/domain/models/alarm.dart';
 import 'package:reveille/domain/models/mission.dart';
 import 'package:reveille/l10n/strings.dart';
 import 'package:reveille/ui/screens/alarm_edit/alarm_edit_screen.dart';
+import 'package:reveille/ui/theme/spacing.dart';
 import 'package:reveille/ui/widgets/alarm_card.dart';
 import 'package:reveille/ui/widgets/buttons.dart';
 
@@ -46,6 +47,15 @@ void main() {
     }
   }
 
+  /// Swipes the time wheel called [label] by [rows]; positive is later.
+  Future<void> spin(WidgetTester tester, String label, int rows) async {
+    await tester.drag(
+      find.bySemanticsLabel(label),
+      Offset(0, -Sizes.minTarget * rows),
+    );
+    await tester.pumpAndSettle();
+  }
+
   group('create', () {
     testWidgets('shows the new-alarm title and no delete control', (
       tester,
@@ -80,34 +90,111 @@ void main() {
       expect(find.text(AlarmEditStrings.editAlarmTitle), findsOneWidget);
     });
 
-    testWidgets('the hour steps up and wraps at 23', (tester) async {
+    testWidgets('the hour wheel moves the hour within the same half-day', (
+      tester,
+    ) async {
       final saved = await editAndSave(
         tester,
-        (t) => tapStep(t, AlarmEditStrings.hourUp),
+        (t) => spin(t, AlarmEditStrings.hourLabel, 1),
+        initial: base.copyWith(hour: 18),
+      );
+
+      expect(saved!.hour, 19, reason: '6 pm scrolled one row is 7 pm');
+    });
+
+    testWidgets('the hour wheel wraps 11 to 12 without flipping am/pm', (
+      tester,
+    ) async {
+      final saved = await editAndSave(
+        tester,
+        (t) => spin(t, AlarmEditStrings.hourLabel, 1),
         initial: base.copyWith(hour: 23),
       );
 
-      expect(saved!.hour, 0, reason: 'stepping past 23 wraps to 00');
+      expect(saved!.hour, 12, reason: '11 pm scrolled one row is 12 pm');
     });
 
-    testWidgets('the hour steps down and wraps at 0', (tester) async {
+    testWidgets('any minute can be set, not only multiples of five', (
+      tester,
+    ) async {
       final saved = await editAndSave(
         tester,
-        (t) => tapStep(t, AlarmEditStrings.hourDown),
-        initial: base.copyWith(hour: 0),
+        (t) => spin(t, AlarmEditStrings.minuteLabel, 3),
       );
 
-      expect(saved!.hour, 23);
+      expect(saved!.minute, 33);
+      expect(saved.hour, 6, reason: 'the hour must not move');
     });
 
-    testWidgets('minutes step in fives', (tester) async {
-      final saved = await editAndSave(tester, (t) async {
-        await tester.tap(find.bySemanticsLabel(AlarmEditStrings.minuteUp));
-        await tester.pumpAndSettle();
-      });
+    testWidgets('the am/pm wheel moves the alarm twelve hours', (tester) async {
+      final saved = await editAndSave(
+        tester,
+        (t) => spin(t, AlarmEditStrings.periodLabel, 1),
+      );
 
-      expect(saved!.minute, 35);
-      expect(saved.hour, 6, reason: 'the hour must not move');
+      expect(saved!.hour, 18);
+      expect(saved.minute, 30, reason: 'the minute must not move');
+    });
+
+    testWidgets('a 24-hour phone gets a 24-hour wheel and no am/pm', (
+      tester,
+    ) async {
+      Alarm? saved;
+      await pumpInApp(
+        tester,
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+            child: AlarmEditScreen(
+              initial: base.copyWith(hour: 23),
+              onSave: (a) => saved = a,
+            ),
+          ),
+        ),
+        surfaceSize: tallSurface,
+      );
+
+      expect(find.bySemanticsLabel(AlarmEditStrings.periodLabel), findsNothing);
+
+      await spin(tester, AlarmEditStrings.hourLabel, 1);
+      await tester.tap(find.text(AlarmEditStrings.save));
+      await tester.pumpAndSettle();
+
+      expect(saved!.hour, 0, reason: 'scrolling past 23 wraps to 00');
+    });
+  });
+
+  group('trying the exercise without an alarm', () {
+    testWidgets('hands over the draft mission, including unsaved edits', (
+      tester,
+    ) async {
+      MissionConfig? tried;
+      await pumpInApp(
+        tester,
+        AlarmEditScreen(
+          initial: base,
+          onSave: (_) {},
+          onPractice: (m) => tried = m,
+        ),
+        surfaceSize: tallSurface,
+      );
+
+      await tapStep(tester, AlarmEditStrings.moreReps);
+      await tester.tap(find.text(AlarmEditStrings.practice));
+      await tester.pumpAndSettle();
+
+      expect(tried!.repTarget, base.mission.repTarget + 1);
+      expect(tried!.exercise, base.mission.exercise);
+    });
+
+    testWidgets('is hidden when nothing can run it', (tester) async {
+      await pumpInApp(
+        tester,
+        AlarmEditScreen(initial: base, onSave: (_) {}),
+        surfaceSize: tallSurface,
+      );
+
+      expect(find.text(AlarmEditStrings.practice), findsNothing);
     });
   });
 

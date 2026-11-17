@@ -44,6 +44,7 @@ class PoseAnalyzer(
     )
 
     private var lastEmitMs = 0L
+    private var lastLogMs = 0L
     private var frameCount = 0
     private var fpsWindowStartMs = 0L
     private var measuredFps = 0.0
@@ -59,13 +60,12 @@ class PoseAnalyzer(
             return
         }
 
-        val input = InputImage.fromMediaImage(
-            mediaImage,
-            proxy.imageInfo.rotationDegrees,
-        )
+        val rotation = proxy.imageInfo.rotationDegrees
+        val input = InputImage.fromMediaImage(mediaImage, rotation)
+        val (width, height) = UprightSize.of(proxy.width, proxy.height, rotation)
 
         detector.process(input)
-            .addOnSuccessListener { pose -> onPose(pose, proxy.width, proxy.height) }
+            .addOnSuccessListener { pose -> onPose(pose, width, height) }
             .addOnFailureListener { e ->
                 Log.e(TAG, "Pose detection failed", e)
                 emit(
@@ -95,6 +95,18 @@ class PoseAnalyzer(
         val frame = PoseFrame(landmarks, System.currentTimeMillis())
         val event = machine.process(frame) ?: return
         val diag = machine.diagnostics
+
+        // Debug builds only, once a second: what the engine sees, readable
+        // over adb while someone is exercising in front of the phone.
+        if (MissionBus.includeDebugFields && frame.timestampMs - lastLogMs >= 1_000) {
+            lastLogMs = frame.timestampMs
+            Log.d(
+                TAG,
+                "phase=${event.phase.wire} reps=${event.reps} hint=${event.hint} " +
+                    "conf=${"%.2f".format(event.confidence)} angle=${diag.primaryAngle} " +
+                    "depth=${diag.depth} gates=${diag.gates} fps=${"%.1f".format(measuredFps)}",
+            )
+        }
 
         val type = when {
             event.repCounted && machine.phase == RepPhase.COMPLETE -> "complete"
@@ -202,6 +214,20 @@ class PoseAnalyzer(
         /** 10Hz, per the native contract. */
         const val MIN_EMIT_INTERVAL_MS = 100L
     }
+}
+
+/**
+ * The size of the frame as ML Kit sees it.
+ *
+ * A phone's sensor is mounted sideways, so a portrait frame arrives as 640x480
+ * with a rotation of 90 or 270. ML Kit rotates it upright before detecting and
+ * reports landmarks in that upright 480x640 space. Normalising those by the
+ * unrotated size squashes x to 0..0.75 and stretches y to 0..1.33 — every
+ * joint angle comes out wrong and a standing person reads as out of frame.
+ */
+object UprightSize {
+    fun of(width: Int, height: Int, rotationDegrees: Int): Pair<Int, Int> =
+        if (rotationDegrees % 180 == 0) width to height else height to width
 }
 
 /**

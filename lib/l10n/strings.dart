@@ -87,6 +87,8 @@ abstract final class AlarmEditStrings {
   static const String repeatWeekdays = 'Mon–Fri';
   static const String repeatWeekends = 'Sat Sun';
 
+  static const String practice = 'Try this exercise now';
+
   static const String moreReps = 'More reps';
   static const String fewerReps = 'Fewer reps';
 
@@ -96,10 +98,12 @@ abstract final class AlarmEditStrings {
   static String stepUp(String what) => 'Increase $what';
   static String stepDown(String what) => 'Decrease $what';
 
-  static const String hourUp = 'Later hour';
-  static const String hourDown = 'Earlier hour';
-  static const String minuteUp = 'Later minute';
-  static const String minuteDown = 'Earlier minute';
+  // What a screen reader calls each time wheel.
+  static const String hourLabel = 'Hour';
+  static const String minuteLabel = 'Minute';
+  static const String periodLabel = 'AM or PM';
+  static const String am = 'AM';
+  static const String pm = 'PM';
 }
 
 /// Weekday names for the repeat selector.
@@ -132,6 +136,7 @@ abstract final class ExerciseStrings {
   static const String pushup = 'Pushups';
   static const String kneePushup = 'Knee pushups';
   static const String inclinePushup = 'Incline pushups';
+  static const String floorPushup = 'Pushups, phone flat';
 
   /// Appended in the picker when an exercise has not cleared its accuracy
   /// target in Phase 5. Being honest about a beta exercise is better than a
@@ -189,6 +194,13 @@ abstract final class MissionStrings {
   static const String propBody =
       'At knee height, off your shoulder, about an arm’s length away.';
   static const String propSuggestion = 'A water bottle or shoe works.';
+
+  /// Placement guidance for pushups counted with the phone lying down.
+  static const String flatTitle = 'Lay your phone flat';
+  static const String flatBody =
+      'On the floor, screen up, under your face. Hold still with arms straight.';
+  static const String flatSuggestion =
+      'Then bring your face down to the phone on every rep.';
 }
 
 /// Form hints.

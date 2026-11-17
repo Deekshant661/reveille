@@ -120,19 +120,26 @@ class MissionService : Service(), LifecycleOwner {
                 CameraSelector.DEFAULT_FRONT_CAMERA
             }
 
-            try {
-                provider.unbindAll()
-                val preview = MissionPreviewRegistry.preview()
-                if (preview != null) {
-                    provider.bindToLifecycle(this, selector, analysis, preview)
-                } else {
-                    provider.bindToLifecycle(this, selector, analysis)
+            val bind: () -> Unit = {
+                try {
+                    provider.unbindAll()
+                    val preview = MissionPreviewRegistry.preview()
+                    if (preview != null) {
+                        provider.bindToLifecycle(this, selector, analysis, preview)
+                    } else {
+                        provider.bindToLifecycle(this, selector, analysis)
+                    }
+                    Log.i(TAG, "Camera bound for $exercise x$repTarget preview=${preview != null}")
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to bind camera", e)
+                    MissionBus.emitError()
                 }
-                Log.i(TAG, "Camera bound for $exercise x$repTarget")
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to bind camera", e)
-                MissionBus.emitError()
             }
+            bind()
+            // The preview view is usually created after this point, because
+            // Flutter only builds it once `start` has replied. Rebind when it
+            // turns up; the analyser and its rep count carry over.
+            MissionPreviewRegistry.onRegistered = bind
         }, ContextCompat.getMainExecutor(this))
     }
 
@@ -178,6 +185,7 @@ class MissionService : Service(), LifecycleOwner {
         // an in-flight analysis callback runs against a dead executor. A
         // camera left bound keeps the OS privacy indicator lit, which on this
         // app of all apps is the worst possible impression.
+        MissionPreviewRegistry.onRegistered = null
         try {
             cameraProvider?.unbindAll()
         } catch (e: Exception) {

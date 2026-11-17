@@ -104,6 +104,11 @@ class SignalFusion {
     double? displacement;
     double? depthFromDisplacement;
     if (hasBaseline) {
+      // The baseline was one frame; if the athlete has since pressed higher
+      // than that, drift towards the higher position. (A baseline that is
+      // too high instead is caught by the stall rebaseline.)
+      final top = _topShoulderY!;
+      if (sh.y < top) _topShoulderY = top + baselineFollow * (sh.y - top);
       // y grows downward in image coordinates, so descending increases y.
       displacement = (sh.y - _topShoulderY!) / _torsoScale!;
       depthFromDisplacement = (displacement / fullDisplacementTorsoFraction)
@@ -129,14 +134,25 @@ class SignalFusion {
       depth += depthFromDisplacement * wDisp;
       totalWeight += wDisp;
     }
-    final fused = totalWeight > 0 ? depth / totalWeight : 0.0;
+    var fused = totalWeight > 0 ? depth / totalWeight : 0.0;
+
+    final bothUsable =
+        depthFromElbow != null &&
+        depthFromDisplacement != null &&
+        elbowConf >= profile.confidenceFloor &&
+        dispConf >= profile.confidenceFloor;
+    if (bothUsable) {
+      final weaker = depthFromElbow < depthFromDisplacement
+          ? depthFromElbow
+          : depthFromDisplacement;
+      if (fused > weaker + pushupCorroborationSlack) {
+        fused = weaker + pushupCorroborationSlack;
+      }
+    }
 
     // Disagreement: both signals are usable but describe different worlds.
     var disagree = false;
-    if (depthFromElbow != null &&
-        depthFromDisplacement != null &&
-        elbowConf >= profile.confidenceFloor &&
-        dispConf >= profile.confidenceFloor) {
+    if (bothUsable) {
       disagree =
           (depthFromElbow - depthFromDisplacement).abs() >
           pushupSignalDisagreementLimit;

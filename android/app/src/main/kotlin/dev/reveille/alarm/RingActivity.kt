@@ -30,6 +30,7 @@ class RingActivity : FlutterActivity() {
     private var alarmId: Int = -1
     private var channel: MethodChannel? = null
     private var missionPlugin: dev.reveille.mission.MissionPlugin? = null
+    private var alarmPlugin: AlarmPlugin? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,6 +100,15 @@ class RingActivity : FlutterActivity() {
         // background; this activity is visible by the time Dart calls start.
         missionPlugin = dev.reveille.registerMission(this, flutterEngine)
 
+        // The Dart ring and mission screens dismiss through the alarm channel,
+        // so it must exist on this engine too — otherwise completing the reps
+        // would leave the alarm ringing with no way to stop it.
+        alarmPlugin = AlarmPlugin(
+            applicationContext,
+            flutterEngine.dartExecutor.binaryMessenger,
+            onDismiss = ::finishAlarm,
+        ).also { it.attach() }
+
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).also { ch ->
             ch.setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -140,6 +150,8 @@ class RingActivity : FlutterActivity() {
         releaseWakeLock()
         missionPlugin?.detach()
         missionPlugin = null
+        alarmPlugin?.detach()
+        alarmPlugin = null
         super.onDestroy()
     }
 

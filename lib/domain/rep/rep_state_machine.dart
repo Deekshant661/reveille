@@ -3,8 +3,11 @@ import 'diagnostics.dart';
 import 'exercise_profile.dart';
 import 'form_validator.dart';
 import 'joint_angle.dart';
+import 'landmark_smoother.dart';
+import 'rep_cycle.dart';
 import 'side_lock.dart';
 import 'signal_provider.dart';
+import 'tracking_gate.dart';
 
 enum RepPhase { idle, calibrating, ready, down, up, complete, aborted }
 
@@ -96,20 +99,26 @@ class RepStateMachine {
 
   RepPhase _phase = RepPhase.idle;
   int _reps = 0;
-  int? _descentStartMs;
   late final CalibrationEvaluator _calibration = CalibrationEvaluator(profile);
+  final LandmarkSmoother _smoother = LandmarkSmoother();
+  final RepCycle _cycle = RepCycle();
   double _lastConfidence = 0;
   bool _formBrokenThisRep = false;
+  String? _brokenFormHint;
   String? _pendingFormHint;
 
-  /// Deepest point reached since the athlete last stood up.
-  ///
-  /// Tracked so a descent that turns back before the threshold can be told
-  /// apart from someone standing still. Without it a half-rep produced no
-  /// feedback at all: the user goes down, comes up, nothing counts, and the
-  /// screen says nothing about why. `not_deep_enough` was a defined hint key
-  /// that nothing ever emitted.
-  double _maxDepthSinceTop = 0;
+  /// When the fault currently on screen first appeared. A fault only counts
+  /// once it has lasted [formFaultHoldMs]: one bad frame used to void a rep.
+  int? _formFaultSinceMs;
+
+  /// The last frame that passed the tracking gate, for the grace window.
+  int? _lastTrackedMs;
+
+  /// Set when tracking was lost for real, or calibration just finished. The
+  /// cycle restarts from the first depth read afterwards — the athlete may
+  /// come back in any position, and carrying the old resting level over
+  /// would misread it.
+  bool _needsCycleReset = true;
 
   RepPhase get phase => _phase;
   int get reps => _reps;
@@ -135,10 +144,11 @@ class RepStateMachine {
   void begin() {
     _phase = RepPhase.calibrating;
     _reps = 0;
-    _descentStartMs = null;
     _calibration.reset();
+    _smoother.reset();
     _formBrokenThisRep = false;
-    _maxDepthSinceTop = 0;
+    _formFaultSinceMs = null;
+    _lastTrackedMs = null;
     _signal.reset();
   }
 
@@ -152,33 +162,20 @@ class RepStateMachine {
 
   /// Feed one frame. Returns the event to emit, or null if nothing changed
   /// worth reporting.
-  RepEvent? process(PoseFrame frame) {
+  RepEvent? process(PoseFrame raw) {
     if (_phase == RepPhase.complete || _phase == RepPhase.aborted) return null;
 
-    final conf = frame.minConfidence(profile.requiredLandmarks);
+    final conf = TrackingGate.confidence(
+      profile,
+      raw,
+      lockedSide: _sideLock.lockedSide,
+    );
     _lastConfidence = conf;
 
-    if (conf < profile.confidenceFloor) {
-      _calibration.reset();
-      // Losing tracking mid-descent invalidates the rep: we cannot know whether
-      // full depth was reached, and guessing in the athlete's favour is exactly
-      // the false positive we must avoid.
-      if (_phase == RepPhase.down) {
-        _phase = RepPhase.ready;
-        _descentStartMs = null;
-      }
-      // Forget how deep they had got. They may well have been deep enough —
-      // we simply stopped being able to see. Carrying the depth over would
-      // make the next frame at the top say "go lower", which is both wrong
-      // and the opposite of the actual problem.
-      _maxDepthSinceTop = 0;
-      _record(frame, tracking: false);
-      return _emit(
-        hint: conf <= noPersonConfidenceCeiling
-            ? Hint.noPerson
-            : Hint.outOfFrame,
-      );
-    }
+    if (conf < profile.confidenceFloor) return _untracked(raw, conf);
+
+    _lastTrackedMs = raw.timestampMs;
+    final frame = _smoother.smooth(raw);
 
     switch (_phase) {
       case RepPhase.calibrating:
@@ -195,6 +192,32 @@ class RepStateMachine {
     }
   }
 
+  /// A frame the tracking gate refused.
+  RepEvent? _untracked(PoseFrame frame, double conf) {
+    // A dropout of a frame or two is the pose model blinking, not the athlete
+    // leaving. Ride through it: nothing is cancelled and nothing is counted.
+    final last = _lastTrackedMs;
+    if (last != null && frame.timestampMs - last <= trackingLossGraceMs) {
+      _record(frame, tracking: false);
+      return _emit();
+    }
+
+    _calibration.reset();
+    _smoother.reset();
+    _formFaultSinceMs = null;
+    // Losing tracking for longer invalidates the rep: we cannot know whether
+    // full depth was reached, and guessing in the athlete's favour is exactly
+    // the false positive we must avoid.
+    if (!profile.holdsDownThroughLoss) {
+      if (_phase == RepPhase.down) _phase = RepPhase.ready;
+      _needsCycleReset = true;
+    }
+    _record(frame, tracking: false);
+    return _emit(
+      hint: conf <= noPersonConfidenceCeiling ? Hint.noPerson : Hint.outOfFrame,
+    );
+  }
+
   RepEvent? _calibrate(PoseFrame frame) {
     _signal.observe(frame);
 
@@ -205,122 +228,114 @@ class RepStateMachine {
 
     _signal.calibrate(frame);
     _phase = RepPhase.ready;
+    _needsCycleReset = true;
     return _emit();
   }
 
-  /// Current descent depth on a common 0..1 scale, where 1.0 is full depth.
+  /// Current depth on a common 0..1 scale: 0 at rest, 1 at full depth.
   ///
   /// Every exercise reaches this scale through its own [SignalProvider], so
-  /// the transition logic below has no exercise-specific branches at all. That
-  /// is the point: squats and jumping jacks work, and a change to the pushup
-  /// path must not be able to break them.
+  /// the transition logic below has no exercise-specific branches at all.
   double? _depth(PoseFrame frame) {
     final reading = _signal.read(frame);
 
     // A signal-level complaint (the fused signals contradicting each other)
     // outranks a form note: if we cannot trust the reading, commenting on
     // someone's hips is guesswork.
-    _pendingFormHint = reading.hint ?? _formHint(frame);
+    final fault =
+        reading.hint ??
+        FormValidator.check(
+          profile,
+          frame,
+          lockedSide: _sideLock.lockedSide,
+        ).hint;
+
+    if (fault == null) {
+      _formFaultSinceMs = null;
+      _pendingFormHint = null;
+    } else {
+      final since = _formFaultSinceMs ??= frame.timestampMs;
+      _pendingFormHint = frame.timestampMs - since >= formFaultHoldMs
+          ? fault
+          : null;
+    }
     return reading.depth;
   }
 
-  /// The secondary-joint check for this exercise.
-  ///
-  /// Delegates to [FormValidator], which is the single implementation of every
-  /// form rule. This used to be two inline methods here — one for squats, one
-  /// for pushups — duplicating what the validator already did. Two copies of a
-  /// rule that Phase 5 will tune is two copies that can drift, and the Kotlin
-  /// and Swift ports would have had to reproduce whichever one happened to be
-  /// live.
-  String? _formHint(PoseFrame frame) => FormValidator.check(
-    profile,
-    frame,
-    lockedSide: _sideLock.lockedSide,
-  ).hint;
-
   RepEvent? _count(PoseFrame frame) {
     final depth = _depth(frame);
-
-    // Depth is normalised so that 1.0 means the primary angle reached
-    // downThreshold. The up gate is depth returning to ~0.
-    const downGate = 1.0;
-    const upGate = 0.0;
+    final now = frame.timestampMs;
+    final fault = _pendingFormHint;
 
     _record(
       frame,
       tracking: true,
       depth: depth,
-      depthGate: depth != null && depth >= downGate,
-      formGate: _pendingFormHint == null,
-      agreementGate: _pendingFormHint != Hint.signalsDisagree,
+      depthGate: depth != null && depth >= cycleMinPeakDepth,
+      formGate: fault == null,
+      agreementGate: fault != Hint.signalsDisagree,
     );
 
-    if (depth == null) {
-      return _emit(hint: _pendingFormHint ?? Hint.outOfFrame);
+    if (depth == null) return _emit(hint: fault);
+
+    if (_needsCycleReset) {
+      _needsCycleReset = false;
+      _cycle.reset(depth, now);
     }
 
-    if (_phase == RepPhase.ready || _phase == RepPhase.up) {
-      if (depth >= downGate) {
+    final event = _cycle.update(depth, now);
+    if (_cycle.descending && fault != null) {
+      _formBrokenThisRep = true;
+      _brokenFormHint = fault;
+    }
+
+    switch (event) {
+      case CycleEvent.descended:
         _phase = RepPhase.down;
-        _descentStartMs = frame.timestampMs;
-        _formBrokenThisRep = _pendingFormHint != null;
-        _maxDepthSinceTop = depth;
+        _formBrokenThisRep = fault != null;
+        _brokenFormHint = fault;
         return _emit();
-      }
 
-      // Back at the top after a descent that never reached depth. Say so —
-      // this is the single most common reason a rep does not count, and
-      // silence here is what makes a counter feel broken.
-      if (depth <= upGate && _maxDepthSinceTop >= partialDescentHintFloor) {
-        _maxDepthSinceTop = 0;
-        return _emit(hint: Hint.notDeepEnough);
-      }
+      case CycleEvent.shallow:
+        // Back at the top after a descent that never reached depth. Say so —
+        // this is the single most common reason a rep does not count, and
+        // silence here is what makes a counter feel broken.
+        _phase = RepPhase.ready;
+        return _emit(hint: profile.partialRepHint);
 
-      if (depth > _maxDepthSinceTop) _maxDepthSinceTop = depth;
-      return _emit(hint: _pendingFormHint);
+      case CycleEvent.completed:
+        return _finishRep(now);
+
+      case CycleEvent.none:
+        if (_cycle.descending && now - _cycle.startMs > profile.maxRepMs) {
+          // Stuck at depth for longer than any rep lasts. Either they stalled
+          // or the baseline is wrong; either way this pose is the new rest.
+          _phase = RepPhase.ready;
+          _signal.rebaseline(frame);
+          _needsCycleReset = true;
+          _setTiming(false);
+          return _emit(hint: Hint.tooSlow);
+        }
+        return _emit(hint: fault);
     }
+  }
 
-    // _phase == down
-    if (_pendingFormHint != null) _formBrokenThisRep = true;
+  RepEvent _finishRep(int now) {
+    final elapsed = now - _cycle.startMs;
+    _phase = RepPhase.up;
+    final formBroken = _formBrokenThisRep;
+    _formBrokenThisRep = false;
 
-    final start = _descentStartMs;
-    if (start != null && frame.timestampMs - start > profile.maxRepMs) {
-      // Stalled at the bottom. Not a rep; reset without penalty.
-      _phase = RepPhase.ready;
-      _descentStartMs = null;
+    if (elapsed < profile.minRepMs) {
       _setTiming(false);
-      return _emit(hint: Hint.tooSlow);
+      return _emit(hint: Hint.tooFast);
     }
+    _setTiming(true);
+    if (formBroken) return _emit(hint: _brokenFormHint);
 
-    if (depth <= upGate) {
-      final elapsed = start == null ? 0 : frame.timestampMs - start;
-      _phase = RepPhase.up;
-      _descentStartMs = null;
-
-      _maxDepthSinceTop = 0;
-
-      if (elapsed < profile.minRepMs) {
-        _setTiming(false);
-        return _emit(hint: Hint.tooFast);
-      }
-      _setTiming(true);
-      if (_formBrokenThisRep) {
-        final hint = _pendingFormHint ?? Hint.backNotStraight;
-        _formBrokenThisRep = false;
-        return _emit(hint: hint);
-      }
-
-      _reps++;
-      _formBrokenThisRep = false;
-      _maxDepthSinceTop = 0;
-      if (_reps >= repTarget) {
-        _phase = RepPhase.complete;
-        return _emit(repCounted: true);
-      }
-      return _emit(repCounted: true);
-    }
-
-    return _emit(hint: _pendingFormHint);
+    _reps++;
+    if (_reps >= repTarget) _phase = RepPhase.complete;
+    return _emit(repCounted: true);
   }
 
   /// Snapshots this frame's internals for the tuning HUD.

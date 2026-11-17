@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reveille/ui/theme/colors.dart';
@@ -137,6 +139,12 @@ void main() {
     testWidgets('the clock and counter faces render as recorded', (
       tester,
     ) async {
+      final previous = goldenFileComparator as LocalFileComparator;
+      goldenFileComparator = _TolerantComparator(
+        previous.basedir.resolve('typography_golden_test.dart'),
+      );
+      addTearDown(() => goldenFileComparator = previous);
+
       await tester.pumpWidget(
         const MediaQuery(
           data: MediaQueryData(),
@@ -184,4 +192,29 @@ void main() {
       );
     });
   });
+}
+
+/// Lets the golden pass on every dev machine, not only the one that recorded
+/// it: Windows rasterises the same glyphs ~0.2% differently from macOS. The
+/// width tests above stay the real guard; this only stops antialiasing noise.
+class _TolerantComparator extends LocalFileComparator {
+  _TolerantComparator(super.testFile);
+
+  /// Fraction of pixels allowed to differ (0.5%).
+  static const double _tolerance = 0.005;
+
+  @override
+  Future<bool> compare(Uint8List imageBytes, Uri golden) async {
+    final result = await GoldenFileComparator.compareLists(
+      imageBytes,
+      await getGoldenBytes(golden),
+    );
+    if (result.passed || result.diffPercent <= _tolerance) {
+      result.dispose();
+      return true;
+    }
+    final error = await generateFailureOutput(result, golden, basedir);
+    result.dispose();
+    throw FlutterError(error);
+  }
 }

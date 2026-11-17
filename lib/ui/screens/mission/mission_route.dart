@@ -37,9 +37,15 @@ class MissionRoute extends ConsumerStatefulWidget {
     super.key,
     this.missionChannel = const MissionChannel(),
     this.alarmChannel = const AlarmChannel(),
+    this.practice,
   });
 
   final int alarmId;
+
+  /// Non-null for a practice run: the mission to run, with no alarm behind
+  /// it. A practice run records no session — it is not a wake-up, and counting
+  /// it would let a user build a streak without ever getting out of bed.
+  final MissionConfig? practice;
   final MissionChannel missionChannel;
   final AlarmChannel alarmChannel;
 
@@ -56,6 +62,9 @@ class _MissionRouteState extends ConsumerState<MissionRoute> {
   late final DateTime _startedAt = DateTime.now();
 
   Alarm? _alarm;
+
+  MissionConfig get _mission =>
+      widget.practice ?? _alarm?.mission ?? const MissionConfig();
 
   @override
   void initState() {
@@ -83,7 +92,7 @@ class _MissionRouteState extends ConsumerState<MissionRoute> {
     final alarm = _lookup();
     _alarm = alarm;
 
-    final mission = alarm?.mission ?? const MissionConfig();
+    final mission = _mission;
     final result = await widget.missionChannel.start(
       exercise: mission.exercise,
       repTarget: mission.repTarget,
@@ -124,10 +133,13 @@ class _MissionRouteState extends ConsumerState<MissionRoute> {
     final controller = MissionController(
       alarmChannel: widget.alarmChannel,
       missionChannel: widget.missionChannel,
-      saveSession: (session) => ref.read(sessionDaoProvider).insert(session),
+      saveSession: (session) async {
+        if (widget.practice != null) return;
+        await ref.read(sessionDaoProvider).insert(session);
+      },
     );
 
-    final mission = _alarm?.mission ?? const MissionConfig();
+    final mission = _mission;
     final ending = await controller.finish(
       alarmId: widget.alarmId,
       exercise: mission.exercise,
@@ -144,6 +156,11 @@ class _MissionRouteState extends ConsumerState<MissionRoute> {
 
   void _leave() {
     if (!mounted) return;
+    // A practice run was pushed from the edit screen; go back to it.
+    if (widget.practice != null && context.canPop()) {
+      context.pop();
+      return;
+    }
     // Back to the list, not `pop()`: the mission is reached from the ring
     // screen, which is reached from a native intent with no history behind it.
     // Popping from there lands on a blank route.
@@ -156,7 +173,7 @@ class _MissionRouteState extends ConsumerState<MissionRoute> {
     if (ending != null) {
       return MissionSummary(
         ending: ending,
-        repTarget: _alarm?.mission.repTarget ?? 0,
+        repTarget: widget.practice?.repTarget ?? _alarm?.mission.repTarget ?? 0,
         streakDays: 0,
         onDismiss: _leave,
       );
@@ -165,7 +182,7 @@ class _MissionRouteState extends ConsumerState<MissionRoute> {
     if (_failure != null) return _MissionFailed(onDismiss: _leave);
     if (_starting) return const _MissionStarting();
 
-    final mission = _alarm?.mission ?? const MissionConfig();
+    final mission = _mission;
     return MissionScreen(
       event: _event,
       repTarget: mission.repTarget,

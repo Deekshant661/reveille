@@ -1,7 +1,9 @@
 package dev.reveille
 
+import dev.reveille.alarm.AlarmPlugin
 import dev.reveille.mission.MissionPlugin
 import dev.reveille.mission.MissionPreviewFactory
+import dev.reveille.permissions.PermissionsPlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
@@ -18,15 +20,40 @@ import io.flutter.embedding.engine.FlutterEngine
 class MainActivity : FlutterActivity() {
 
     private var missionPlugin: MissionPlugin? = null
+    private var alarmPlugin: AlarmPlugin? = null
+    private var permissionsPlugin: PermissionsPlugin? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
         missionPlugin = registerMission(this, flutterEngine)
+        // Without these two, saving an alarm never reaches AlarmManager and
+        // onboarding never shows a permission dialog.
+        alarmPlugin = AlarmPlugin(applicationContext, messenger).also { it.attach() }
+        permissionsPlugin = PermissionsPlugin(this, messenger).also { it.attach() }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        permissionsPlugin?.onRequestPermissionsResult(requestCode, grantResults)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        permissionsPlugin?.onResume()
     }
 
     override fun onDestroy() {
         missionPlugin?.detach()
         missionPlugin = null
+        alarmPlugin?.detach()
+        alarmPlugin = null
+        permissionsPlugin?.detach()
+        permissionsPlugin = null
         super.onDestroy()
     }
 }

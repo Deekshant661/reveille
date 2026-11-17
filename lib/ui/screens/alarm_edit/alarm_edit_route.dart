@@ -8,6 +8,7 @@ import '../../../data/providers.dart';
 import '../../../domain/models/alarm.dart';
 import '../../../domain/scheduling/next_occurrence.dart';
 import '../../../platform/alarm_channel.dart';
+import '../../../router.dart';
 import 'alarm_edit_screen.dart';
 
 /// Loads an alarm for editing, and persists **and schedules** the result.
@@ -60,6 +61,7 @@ class AlarmEditRoute extends ConsumerWidget {
       initial: existing ?? _blankAlarm(),
       isNew: existing == null,
       onCancel: () => context.pop(),
+      onPractice: (mission) => context.push(Routes.practice, extra: mission),
       onDelete: existing == null
           ? null
           : () async {

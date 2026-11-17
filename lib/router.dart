@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import 'core/log.dart';
 import 'data/providers.dart';
+import 'domain/models/alarm.dart';
 import 'l10n/strings.dart';
 import 'platform/alarm_channel.dart';
 import 'ui/format.dart';
@@ -38,6 +39,9 @@ abstract final class Routes {
   /// The P2-19 corpus recorder. Registered only in debug builds — see
   /// [buildRouter].
   static const String corpus = '/debug/corpus';
+
+  /// The tracker with no alarm behind it. Takes a `MissionConfig` as `extra`.
+  static const String practice = '/practice';
 
   /// The path the native ring activity boots Flutter onto.
   static String ringFor(int alarmId) => '$ring/$alarmId';
@@ -82,6 +86,19 @@ GoRouter buildRouter({String initialLocation = Routes.alarmList}) => GoRouter(
       path: '${Routes.mission}/:id',
       builder: (context, state) => MissionRoute(
         alarmId: int.tryParse(state.pathParameters['id'] ?? '') ?? -1,
+      ),
+    ),
+    // The tracker without an alarm, reached from the edit screen's "try it"
+    // control. Until this existed the only way to see the camera count a rep
+    // was to set an alarm and wait for it.
+    GoRoute(
+      path: Routes.practice,
+      builder: (context, state) => MissionRoute(
+        alarmId: -1,
+        practice: switch (state.extra) {
+          final MissionConfig mission => mission,
+          _ => const MissionConfig(),
+        },
       ),
     ),
     GoRoute(

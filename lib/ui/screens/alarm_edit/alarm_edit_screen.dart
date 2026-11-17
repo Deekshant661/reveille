@@ -10,6 +10,7 @@ import '../../theme/typography.dart';
 import '../../widgets/alarm_card.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/hairline.dart';
+import '../../widgets/time_wheel.dart';
 import '../../widgets/utility_label.dart';
 
 /// Create or edit one alarm.
@@ -26,6 +27,7 @@ class AlarmEditScreen extends StatefulWidget {
     super.key,
     this.onDelete,
     this.onCancel,
+    this.onPractice,
     this.isNew = false,
   });
 
@@ -39,6 +41,10 @@ class AlarmEditScreen extends StatefulWidget {
   final VoidCallback? onDelete;
 
   final VoidCallback? onCancel;
+
+  /// Runs the draft's exercise right now, with no alarm. Null hides the
+  /// control.
+  final ValueChanged<MissionConfig>? onPractice;
   final bool isNew;
 
   @override
@@ -74,7 +80,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
 
                   const UtilityLabel(AlarmEditStrings.timeLabel),
                   const Gap.s2(),
-                  _TimeField(
+                  TimeWheel(
                     hour: _draft.hour,
                     minute: _draft.minute,
                     onChanged: (h, m) =>
@@ -116,6 +122,13 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                       ),
                     ),
                   ),
+                  if (widget.onPractice != null) ...<Widget>[
+                    const Gap.s3(),
+                    GhostButton(
+                      label: AlarmEditStrings.practice,
+                      onPressed: () => widget.onPractice!(_draft.mission),
+                    ),
+                  ],
                   const Gap.s5(),
                   const Hairline(),
                   const Gap.s4(),
@@ -171,66 +184,6 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Hour and minute steppers.
-///
-/// Not a Material `TimePicker`: that opens a modal with its own theming and a
-/// keyboard-entry mode, and its colours come from the Material `ColorScheme`
-/// rather than our tokens.
-class _TimeField extends StatelessWidget {
-  const _TimeField({
-    required this.hour,
-    required this.minute,
-    required this.onChanged,
-  });
-
-  final int hour;
-  final int minute;
-  final void Function(int hour, int minute) onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = ReveilleColors.of(context);
-
-    // Expanded rather than intrinsic width. At 500dp — the width the widget
-    // tests use — two steppers plus a colon fit either way; at the ~411dp of a
-    // real phone they overflow by 77px. Found by running the integration test
-    // on a device, which is the only place this width is exercised.
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: _Stepper(
-            semanticLabel: AlarmEditStrings.timeLabel,
-            value: hour.toString().padLeft(2, '0'),
-            decrementLabel: AlarmEditStrings.hourDown,
-            incrementLabel: AlarmEditStrings.hourUp,
-            // Wraps rather than clamping: stepping down from 00:00 to 23:00 is
-            // what a physical dial does and saves a long scroll.
-            onDecrement: () => onChanged((hour + 23) % 24, minute),
-            onIncrement: () => onChanged((hour + 1) % 24, minute),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Space.s2),
-          child: Text(
-            ':',
-            style: ReveilleType.displaySm.copyWith(color: colors.chalkMute),
-          ),
-        ),
-        Expanded(
-          child: _Stepper(
-            semanticLabel: AlarmEditStrings.timeLabel,
-            value: minute.toString().padLeft(2, '0'),
-            decrementLabel: AlarmEditStrings.minuteDown,
-            incrementLabel: AlarmEditStrings.minuteUp,
-            onDecrement: () => onChanged(hour, (minute + 55) % 60),
-            onIncrement: () => onChanged(hour, (minute + 5) % 60),
-          ),
-        ),
-      ],
     );
   }
 }

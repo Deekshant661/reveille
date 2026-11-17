@@ -1,6 +1,7 @@
 import 'exercise_profile.dart';
 import 'joint_angle.dart';
 import 'rep_state_machine.dart' show Hint;
+import 'tracking_gate.dart';
 
 /// What calibration currently thinks of the frame.
 class CalibrationStatus {
@@ -86,7 +87,7 @@ class CalibrationEvaluator {
   /// Ordered by what the user should fix first: no point telling someone to
   /// step back if the room is dark enough that we cannot see them at all.
   String? _fault(PoseFrame frame) {
-    final lowest = frame.minConfidence(profile.requiredLandmarks);
+    final lowest = TrackingGate.confidence(profile, frame);
     if (lowest <= noPersonConfidenceCeiling) return Hint.noPerson;
 
     // Judged on the AVERAGE, not the minimum. A dark room drags every landmark
@@ -100,10 +101,12 @@ class CalibrationEvaluator {
 
   double _meanConfidence(PoseFrame frame) {
     var total = 0.0;
-    for (final index in profile.requiredLandmarks) {
+    var count = 0;
+    for (final index in TrackingGate.landmarks(profile, frame)) {
       total += frame[index].confidence;
+      count++;
     }
-    return total / profile.requiredLandmarks.length;
+    return total / count;
   }
 
   /// Squats and jumping jacks: an upright body, whole.
@@ -173,7 +176,7 @@ class CalibrationEvaluator {
 
     // A prone body's shoulder-to-hip vector runs roughly horizontal. A steep
     // one means either they are still standing up or the phone is on its side.
-    if (tilt > proneTiltCeiling) return Hint.getIntoPosition;
+    if (tilt > profile.tiltCeilingDegrees) return Hint.getIntoPosition;
 
     // Seen from too low, the body foreshortens and the near limbs occlude the
     // far ones badly. A phone flat on the floor is the classic case.
@@ -192,7 +195,7 @@ class CalibrationEvaluator {
   static const double proneMinTorsoRatio = proneMinTorsoToShoulderRatio;
 
   List<int> _lowConfidenceLandmarks(PoseFrame frame) => <int>[
-    for (final index in profile.requiredLandmarks)
+    for (final index in TrackingGate.landmarks(profile, frame))
       if (frame[index].confidence < profile.confidenceFloor) index,
   ];
 

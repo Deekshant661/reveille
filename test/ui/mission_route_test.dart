@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reveille/domain/models/alarm.dart';
 import 'package:reveille/platform/alarm_channel.dart';
@@ -117,6 +118,31 @@ void main() {
       await tester.pump();
       await tester.pump();
 
+      expect(find.byType(MissionScreen), findsOneWidget);
+    });
+  });
+
+  group('practice, with no alarm', () {
+    testWidgets('the edit screen can start the tracker directly', (
+      tester,
+    ) async {
+      await pumpAt(tester, '${Routes.alarmEdit}/1');
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      final tryIt = find.text(AlarmEditStrings.practice);
+      final list = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(tryIt, 200, scrollable: list);
+      // A little further, clear of the pinned save bar.
+      await tester.drag(list, const Offset(0, -200));
+      await tester.pump();
+      await tester.tap(tryIt);
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(missionCalls.map((c) => c.method), contains('start'));
       expect(find.byType(MissionScreen), findsOneWidget);
     });
   });

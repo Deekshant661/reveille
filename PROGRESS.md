@@ -379,3 +379,67 @@ not `SQLite format 3` is a Phase 5 item.** Carried alongside P5-1.
 Caused by the bundled ML Kit accurate pose model plus a fat APK carrying every
 ABI. Not addressed yet by design: P4-3 owns release hardening (R8, ABI splits or
 an app bundle). Recorded here so it is not discovered late.
+
+---
+
+# Tracking rebuild (branch `tracking-v2`) — live log
+
+Brief: `docs/TRACKING_REBUILD_BRIEF.md`. This section is the resume point: if a
+run stops, read this first, then `git log --oneline main..tracking-v2`.
+
+## What is being built
+
+A rep engine that counts from the shape of the motion instead of fixed angles
+on raw landmarks, plus a replay harness that measures it.
+
+## Status (update this list as work lands)
+
+- [x] Branch `tracking-v2` cut from `main` at `ae10851`. The uncommitted local
+      work that was in the tree (flat-phone `floorPushup`, time wheel, alarm
+      plugin, permissions) came along and is in the first commit.
+- [x] Replay harness: `dart run tool/replay.dart` (`-v` for per-clip lines).
+      Replays `test/corpus/**.json` plus an in-memory synthetic set
+      (`tool/corpus/synthetic.dart`, `tool/corpus/scenarios.dart`).
+- [x] Real corpus: a subagent is turning public RepCount video into landmark
+      JSON under `test/corpus/real/` (MediaPipe Pose on this PC; video stays
+      outside the repo). Still arriving at the time of writing.
+- [x] Dart engine v2 in `lib/domain/rep/`:
+      `landmark_smoother.dart` (One Euro), `rep_cycle.dart` (peak/valley with
+      hysteresis), `tracking_gate.dart` (judge the visible side only), grace
+      window for dropouts, form faults must persist 300 ms, squat hip-drop
+      signal, confidence-weighted left/right, jumping jack rests arms-down,
+      pushup signals must corroborate, baselines follow slowly and rebaseline
+      on a stall. All constants in `exercise_profile.dart`.
+- [ ] Existing Dart tests updated to the new rules (many assert the old
+      "depth must hit exactly 1.0 then 0.0" behaviour).
+- [ ] Parity fixture regenerated (`dart run tool/generate_parity_fixture.dart`).
+- [ ] Kotlin port: `android/.../mission/RepStateMachine.kt` and friends must
+      mirror the Dart engine; `RepParityTest.kt` is the check.
+- [ ] Capture timestamps in `PoseAnalyzer.kt` (use the frame's, not arrival).
+- [ ] `bash tool/verify.sh` green on this PC; debug APK builds.
+- [ ] Before/after table, DECISIONS.md entries, final report.
+
+## Numbers so far (harness)
+
+Old engine on the synthetic set: squat 36% detected, jumping jack 0%, pushup
+~14%, knee 17%, incline 0%, floor 83%. (The pushup rows were measured before a
+generator bug was fixed and must be re-measured for the final table.)
+
+New engine, same harness: every synthetic exercise 99-100% detected, 0 false
+reps on positives, 2 false reps across the noisiest plank negatives. Real
+RepCount clips: squat ~82%, jumping jack ~60% (corpus still growing; most
+misses are the first rep, lost while the clip is still "calibrating", and
+frames where MediaPipe saw no person).
+
+## Findings worth keeping
+
+- Old jumping jack form check voided every rep: feet reach width before arms
+  pass the head, and one such frame killed the rep.
+- `pushupFullDisplacementTorsoFraction = 0.45` contradicted the 100 degree
+  elbow threshold by plain arm geometry; the two signals disagreed at the
+  bottom of every honest rep. Now 0.28.
+- The squat torso check voided real deep squats (hip closes to 45-60 degrees
+  side-on) and is meaningless front-on. Floor lowered, side-on only.
+- 2D knee angle barely moves for a front-on squat; hip drop is what works.
+- One Euro with a high beta opens up under jitter and smooths nothing.
+  Settled on min cutoff 1.0 Hz, beta 3.0.

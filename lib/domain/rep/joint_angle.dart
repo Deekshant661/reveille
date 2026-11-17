@@ -21,6 +21,8 @@ class Landmark {
 /// Both platforms emit this ordering, which is why the ports stay in sync.
 abstract final class Lm {
   static const int nose = 0;
+  static const int leftEye = 2;
+  static const int rightEye = 5;
   static const int leftShoulder = 11;
   static const int rightShoulder = 12;
   static const int leftElbow = 13;
@@ -43,6 +45,8 @@ abstract final class Lm {
   /// copy a user actually sees.
   static const Map<int, String> shortNames = <int, String>{
     nose: 'NOSE',
+    leftEye: 'L.EYE',
+    rightEye: 'R.EYE',
     leftShoulder: 'L.SHLD',
     rightShoulder: 'R.SHLD',
     leftElbow: 'L.ELB',

@@ -254,10 +254,9 @@ void main() {
       // Each stepper announces something distinct — checked by name rather
       // than by count, because two controls sharing a label is the defect.
       final labels = <String>{
-        'Later hour',
-        'Earlier hour',
-        'Later minute',
-        'Earlier minute',
+        'Hour',
+        'Minute',
+        'AM or PM',
         'More reps',
         'Fewer reps',
       };

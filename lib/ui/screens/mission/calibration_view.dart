@@ -36,6 +36,7 @@ class CalibrationView extends StatelessWidget {
   final String? hint;
 
   bool get _isProne => exercise.isPushup;
+  bool get _isFlat => exercise == ExerciseType.floorPushup;
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +69,10 @@ class CalibrationView extends StatelessWidget {
             ),
           ),
         ),
-        if (_isProne) ...<Widget>[const Gap.s4(), const _PlacementCard()],
+        if (_isProne || _isFlat) ...<Widget>[
+          const Gap.s4(),
+          _PlacementCard(flat: _isFlat),
+        ],
         const Gap.s4(),
         Text(
           guidance,
@@ -85,7 +89,10 @@ class CalibrationView extends StatelessWidget {
 /// Named props, deliberately: "prop your phone up" is useless advice at 5am,
 /// and placement is the single biggest lever on pushup accuracy.
 class _PlacementCard extends StatelessWidget {
-  const _PlacementCard();
+  const _PlacementCard({required this.flat});
+
+  /// The phone lies on the floor instead of being propped beside the body.
+  final bool flat;
 
   @override
   Widget build(BuildContext context) {
@@ -102,17 +109,19 @@ class _PlacementCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              MissionStrings.propTitle,
+              flat ? MissionStrings.flatTitle : MissionStrings.propTitle,
               style: ReveilleType.bodyStrong.copyWith(color: colors.chalk),
             ),
             const Gap.s2(),
             Text(
-              MissionStrings.propBody,
+              flat ? MissionStrings.flatBody : MissionStrings.propBody,
               style: ReveilleType.bodySm.copyWith(color: colors.chalk),
             ),
             const Gap.s2(),
             Text(
-              MissionStrings.propSuggestion,
+              flat
+                  ? MissionStrings.flatSuggestion
+                  : MissionStrings.propSuggestion,
               style: ReveilleType.bodySm.copyWith(color: colors.chalkMute),
             ),
           ],
