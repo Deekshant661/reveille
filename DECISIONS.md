@@ -1013,3 +1013,38 @@ alongside an `integration_test` upgrade that needs it.
 Options considered: keep only the propped, side-on placement from docs/06; replace it with a phone lying flat under the face; offer both.
 Chose: both, picked per alarm, because the owner asked for it after finding the propped placement too fiddly. The flat mode counts on how much closer the face gets (eye spacing against the calibrated top), holds a descent through tracking loss at the bottom, and has no body-line check. Thresholds (55 / 87 percent of starting distance) are stated guesses, not yet measured on a device.
 Reversible: yes
+
+## 2026-11-17 — tracking-v2 — Count reps by motion shape, not fixed joint angles
+Options considered: tune the existing fixed-threshold engine; replace the counting rule with peak/valley cycle detection over a smoothed signal; train a temporal model over landmark windows.
+Chose: cycle detection, because the old rule needed depth to reach exactly 1.0 and return to exactly 0.0 on raw per-frame landmarks, so a squat bottoming two degrees short never started and an athlete who did not lock out never finished. Measured on real RepCount footage the old engine found 8.9% of squats, 6.1% of jacks and 0% of pushups. A learned model was rejected for now: there is no labelled corpus from the actual camera placement, and the repo's own strategy doc reaches the same conclusion.
+Reversible: yes — `main` and the tag `tracking-v1-backup` hold the old engine intact.
+
+## 2026-11-17 — tracking-v2 — Form faults advise; only a half rep voids
+Options considered: keep voiding a rep on any form fault; void only on sustained faults; never void on form.
+Chose: void only on `arms_not_up` and `feet_not_apart` (`repVoidingHints`). A half jack is genuinely not a jack, but sagging hips in a pushup still moved the body down and back up, and refusing to count it leaves someone at 5am doing pushups at an alarm that will not stop. Worth 8 points of real pushup detection on its own. Faults are still shown, and still must persist 300ms before they are.
+Reversible: yes — widen the set.
+
+## 2026-11-17 — tracking-v2 — Jumping jacks no longer gate on the ankles
+Options considered: keep requiring both ankles above the confidence floor; drop them from the gate.
+Chose: drop them, and guard the feet-apart form check so it reports nothing when it cannot see the ankles. A phone propped on the floor crops feet constantly; two real clips never finished calibrating at all because of it, and the arms are what the count is actually read from.
+Reversible: yes
+
+## 2026-11-17 — tracking-v2 — Pushup minimum rep time 800ms -> 550ms
+Options considered: 800 (status quo), 700, 600, 550, 450.
+Chose: 550ms. At 800 the engine rejected 14 of 25 reps in one real clip as `too_fast`; a full-ROM pushup under ~450ms is not physically plausible, so 550 keeps a real floor. Worth about 20 points of real pushup detection. The protection against jitter double-counting is the cycle detector's prominence and depth floor, not this gate.
+Reversible: yes
+
+## 2026-11-17 — tracking-v2 — Rejected: requiring the knees to corroborate hip drop
+Options considered: let the squat hip-drop signal count on its own; require the knee angle to show depth >= 0.1/0.2/0.3 first.
+Chose: no corroboration. It was meant to kill 3 false reps on the "other exercise" negatives, but cost 37-45 points of real squat detection, because 2D knee angle is exactly what fails on a front-on camera and hip drop is the signal carrying those reps.
+Reversible: yes — constant and guard are in the diff history.
+
+## 2026-11-17 — tracking-v2 — Rejected: clamping the standing baseline to the calibration pose
+Options considered: let the standing hip-to-ankle baseline follow upward without bound; clamp it to 10% above the calibration measurement.
+Chose: unbounded upward follow. The clamp was aimed at the same 3 false reps (a noisy tall frame ratchets the baseline up over a long clip), but real calibration measurements are noisier than assumed and the clamp cost 44 points of squat detection. The ratchet is real and is recorded as a known weakness; the right fix is a rolling percentile, not a hard ceiling.
+Reversible: yes
+
+## 2026-11-17 — tracking-v2 — Real evaluation corpus is dev-only and not committed
+Options considered: commit the landmark JSON; keep it local and regenerate on demand.
+Chose: gitignore `test/corpus/real/` and regenerate with `tool/corpus/extract_real.py`. RepCount-A is released for academic research use with no formal open licence and the footage is YouTube-sourced. Only derived landmark coordinates were ever written, never video or frames, and nothing from it ships in the APK — but a research-only dataset does not belong in a repo that may go public.
+Reversible: yes, and it needs a licence decision before open-sourcing.

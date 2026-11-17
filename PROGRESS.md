@@ -382,64 +382,95 @@ an app bundle). Recorded here so it is not discovered late.
 
 ---
 
-# Tracking rebuild (branch `tracking-v2`) — live log
+# Tracking rebuild (branch `tracking-v2`)
 
-Brief: `docs/TRACKING_REBUILD_BRIEF.md`. This section is the resume point: if a
-run stops, read this first, then `git log --oneline main..tracking-v2`.
+Brief: `docs/TRACKING_REBUILD_BRIEF.md`. Resume point: read this, then
+`git log --oneline main..tracking-v2`. The old engine is preserved on `main`
+and at the tag `tracking-v1-backup` — `git checkout tracking-v1-backup` gets
+it back untouched.
 
-## What is being built
+## Done
 
-A rep engine that counts from the shape of the motion instead of fixed angles
-on raw landmarks, plus a replay harness that measures it.
+- Replay harness: `dart run tool/replay.dart` (`-v` for per-clip lines).
+  Replays `test/corpus/**.json` plus an in-memory synthetic set
+  (`tool/corpus/synthetic.dart`, `tool/corpus/scenarios.dart`).
+- Real corpus: 39 clips of RepCount-A footage turned into landmark JSON with
+  MediaPipe Pose on this PC. Lives in `test/corpus/real/`, **gitignored** —
+  regenerate with `python -P tool/corpus/extract_real.py`. No video or frame
+  ever entered the repo.
+- Dart engine v2 in `lib/domain/rep/`: `landmark_smoother.dart` (One Euro),
+  `rep_cycle.dart` (peak/valley with hysteresis), `tracking_gate.dart`
+  (judge the visible side only), 400ms dropout grace, 300ms form-fault hold,
+  squat hip-drop signal, confidence-weighted left/right, jacks rest arms-down,
+  pushup signals corroborate, baselines follow slowly and rebaseline on stall,
+  rest anchored at the calibration pose. All constants in
+  `exercise_profile.dart`.
+- Kotlin port in lockstep (`android/.../mission/`: `LandmarkSmoother.kt`,
+  `RepCycle.kt`, `TrackingGate.kt`, `SignalProvider.kt`, `SignalFusion.kt`,
+  `FormValidator.kt`, `Calibration.kt`, `JointAngle.kt`, `SideLock.kt`).
+  `PoseAnalyzer.kt` now timestamps frames at capture, not at result arrival.
+- `test/fixtures/rep_parity.json` regenerated from the Dart reference (40
+  cases, including dense noisy sequences that catch any smoothing drift).
+  `RepParityTest.kt` green.
+- Dart tests that asserted the old rules were rewritten to feed continuous
+  frames and to assert the new behaviour: `rep_table_test`,
+  `rep_state_machine_test`, `diagnostics_test`, `form_validator_test`,
+  `calibration_test`. No test or lint was weakened.
+- `bash tool/verify.sh` green (912 Dart tests + Kotlin). Debug APK builds.
 
-## Status (update this list as work lands)
+## Results
 
-- [x] Branch `tracking-v2` cut from `main` at `ae10851`. The uncommitted local
-      work that was in the tree (flat-phone `floorPushup`, time wheel, alarm
-      plugin, permissions) came along and is in the first commit.
-- [x] Replay harness: `dart run tool/replay.dart` (`-v` for per-clip lines).
-      Replays `test/corpus/**.json` plus an in-memory synthetic set
-      (`tool/corpus/synthetic.dart`, `tool/corpus/scenarios.dart`).
-- [x] Real corpus: a subagent is turning public RepCount video into landmark
-      JSON under `test/corpus/real/` (MediaPipe Pose on this PC; video stays
-      outside the repo). Still arriving at the time of writing.
-- [x] Dart engine v2 in `lib/domain/rep/`:
-      `landmark_smoother.dart` (One Euro), `rep_cycle.dart` (peak/valley with
-      hysteresis), `tracking_gate.dart` (judge the visible side only), grace
-      window for dropouts, form faults must persist 300 ms, squat hip-drop
-      signal, confidence-weighted left/right, jumping jack rests arms-down,
-      pushup signals must corroborate, baselines follow slowly and rebaseline
-      on a stall. All constants in `exercise_profile.dart`.
-- [ ] Existing Dart tests updated to the new rules (many assert the old
-      "depth must hit exactly 1.0 then 0.0" behaviour).
-- [ ] Parity fixture regenerated (`dart run tool/generate_parity_fixture.dart`).
-- [ ] Kotlin port: `android/.../mission/RepStateMachine.kt` and friends must
-      mirror the Dart engine; `RepParityTest.kt` is the check.
-- [ ] Capture timestamps in `PoseAnalyzer.kt` (use the frame's, not arrival).
-- [ ] `bash tool/verify.sh` green on this PC; debug APK builds.
-- [ ] Before/after table, DECISIONS.md entries, final report.
+Detection rate, measured with `dart run tool/replay.dart`. "real" is
+RepCount-A footage through MediaPipe; "synthetic" is generated motion with
+jitter, dropout and camera-angle variation, and is **weak evidence** — it can
+only catch failures someone thought to model.
 
-## Numbers so far (harness)
+| Data | Exercise | Clips | True reps | Before | After | False reps after |
+|---|---|---|---|---|---|---|
+| real | squat | 15 | 124 | 8.9% | **83.9%** | 0% |
+| real | jumping jack | 19 | 131 | 6.1% | **60.3%** | 0.8% |
+| real | pushup | 10 | 94 | 0.0% | **64.9%** | 3.2% |
+| synthetic | squat | 18 | 90 | 35.6% | **98.9%** | 0% |
+| synthetic | jumping jack | 11 | 48 | 0.0% | **100%** | 0% |
+| synthetic | pushup | 8 | 36 | 25.0% | **100%** | 0% |
+| synthetic | knee pushup | 8 | 36 | 16.7% | **100%** | 0% |
+| synthetic | incline pushup | 8 | 36 | 0.0% | **100%** | 0% |
+| synthetic | floor pushup | 4 | 18 | n/a | **100%** | 0% |
 
-Old engine on the synthetic set: squat 36% detected, jumping jack 0%, pushup
-~14%, knee 17%, incline 0%, floor 83%. (The pushup rows were measured before a
-generator bug was fixed and must be re-measured for the final table.)
+Before = the engine at tag `tracking-v1-backup`, run on the same corpus in a
+throwaway worktree. It never finished calibrating on 9 of 10 real pushup clips
+and on 5 of 8 synthetic incline clips.
 
-New engine, same harness: every synthetic exercise 99-100% detected, 0 false
-reps on positives, 2 false reps across the noisiest plank negatives. Real
-RepCount clips: squat ~82%, jumping jack ~60% (corpus still growing; most
-misses are the first rep, lost while the clip is still "calibrating", and
-frames where MediaPipe saw no person).
+## Known weak spots
 
-## Findings worth keeping
+- **3 false reps across 5 real negative clips (squat).** One clip of someone
+  doing front raises reads as 3 squats. Diagnosed: the standing hip-to-ankle
+  baseline only ever follows *upward*, so one noisy tall frame ratchets it and
+  the hip-drop signal then reads depth that is not there. Two fixes were tried
+  and both cost far more real detection than they saved (see `DECISIONS.md`).
+  The right fix is a rolling percentile for the standing estimate.
+- **5 false reps on the synthetic knee-pushup plank negatives.** Noise-driven,
+  and the synthetic plank is probably noisier than a real one.
+- **Jumping jacks at 60%** are limited by pose detection, not counting: the
+  misses are clips where MediaPipe reports no person for hundreds of frames.
+- Real pushup latency ~1.0s, squat ~1.6s. Much of this is the first rep of a
+  clip, counted while the engine is still calibrating; the brief's budget is
+  200ms from movement to count and that is **not yet met on real clips**.
 
-- Old jumping jack form check voided every rep: feet reach width before arms
-  pass the head, and one such frame killed the rep.
-- `pushupFullDisplacementTorsoFraction = 0.45` contradicted the 100 degree
-  elbow threshold by plain arm geometry; the two signals disagreed at the
-  bottom of every honest rep. Now 0.28.
-- The squat torso check voided real deep squats (hip closes to 45-60 degrees
-  side-on) and is meaningless front-on. Floor lowered, side-on only.
-- 2D knee angle barely moves for a front-on squat; hip drop is what works.
-- One Euro with a high beta opens up under jitter and smooths nothing.
-  Settled on min cutoff 1.0 Hz, beta 3.0.
+## Not verified on a device
+
+Everything above is replay on recorded landmarks. Nothing in this branch has
+run on a phone. Specifically unverified: fps and the 15fps budget, battery,
+ML Kit's `inFrameLikelihood` behaving like MediaPipe's `visibility` (the corpus
+was built with MediaPipe on a desktop — jitter and dropout *will* differ), and
+the capture-timestamp change in `PoseAnalyzer.kt`.
+
+## Next three things, with more time
+
+1. Record a real corpus on the target phone at the real camera placement, via
+   the existing corpus recorder, and re-tune against it. Every number above is
+   from gym footage, not a 5am bedroom.
+2. Replace the standing-baseline max-follow with a rolling percentile and
+   re-measure the squat negatives.
+3. Cut count latency: start the cycle from the calibration pose properly on
+   the first rep, and check what the 10Hz event throttle adds.
