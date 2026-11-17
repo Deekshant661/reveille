@@ -122,7 +122,10 @@ void main() {
 
       expect(
         source,
-        contains('if (!kReleaseMode && showTuningHud) TuningHud('),
+        // The compile-time const must still LEAD the condition, so the
+        // whole subtree is tree-shaken out of a release build rather than
+        // merely skipped at runtime. What follows it may change.
+        contains('if (!kReleaseMode && showTuningHud'),
         reason: 'the release guard on the tuning HUD was changed or removed',
       );
       expect(source, contains("import 'package:flutter/foundation.dart';"));

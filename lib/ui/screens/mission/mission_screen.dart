@@ -157,7 +157,12 @@ class MissionScreen extends StatelessWidget {
           // than merely hidden at runtime. Do not replace it with a runtime
           // flag; `test/ui/tuning_hud_test.dart` reads this file and fails if
           // the guard goes missing.
-          if (!kReleaseMode && showTuningHud) TuningHud(event: event),
+          // Not while calibrating: the HUD covers the top half of the
+          // screen, and the top half of the screen during calibration is
+          // where the heading that says whether the app can see you lives.
+          // Tuning needs the numbers; getting into position needs the words.
+          if (!kReleaseMode && showTuningHud && !_calibrating)
+            TuningHud(event: event),
         ],
       ),
     );

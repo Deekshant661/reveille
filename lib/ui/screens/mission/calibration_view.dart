@@ -40,7 +40,13 @@ class CalibrationView extends StatelessWidget {
   /// Current guidance key, mapped to copy here.
   final String? hint;
 
-  bool get _isProne => exercise.isPushup;
+  /// Not `exercise.isPushup`: that getter deliberately excludes floorPushup,
+  /// because the pushup calibration checks read shoulders and hips and the
+  /// flat-phone mode only ever sees a face. The drawing is a different
+  /// question — the athlete is in a pushup either way, and showing them an
+  /// upright standing figure told them to do the wrong thing.
+  bool get _isProne =>
+      exercise.isPushup || exercise == ExerciseType.floorPushup;
 
   /// Where to put the phone, for this exercise. Every exercise has an answer;
   /// "stand in front of the camera" is not one a half-asleep person can act
