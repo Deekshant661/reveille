@@ -12,6 +12,18 @@ import 'rep_state_machine_test.dart' show squatFrame;
 /// what the engine did*, never a second calculation. A panel that recomputes
 /// can disagree with the counter it is meant to explain, and Phase 5 then goes
 /// into chasing a discrepancy that exists only on screen.
+/// Holds a squat pose at camera rate and returns the first verdict the timing
+/// gate gives, or null if it never gives one. The gate is recorded on the one
+/// frame a rep ends, so it has to be caught as it passes.
+bool? timingWhile(RepStateMachine m, double angle, int from, int forMs) {
+  for (var t = from; t < from + forMs; t += 33) {
+    m.process(squatFrame(angle, t));
+    final verdict = m.diagnostics.gates[Gate.timing];
+    if (verdict != null) return verdict;
+  }
+  return null;
+}
+
 void main() {
   RepStateMachine squats({int repTarget = 5}) => RepStateMachine(
     profile: ExerciseProfile.of(ExerciseType.squat),
@@ -43,9 +55,11 @@ void main() {
       // same number is two numbers that can drift.
       final m = squats();
       final t = calibrate(m);
-      m.process(squatFrame(120, t));
+      // Held, because landmarks are smoothed: the angle the counter uses
+      // arrives over a few frames, and that is the one to report.
+      timingWhile(m, 120, t, 800);
 
-      expect(m.diagnostics.primaryAngle, closeTo(120, 0.5));
+      expect(m.diagnostics.primaryAngle, closeTo(120, 1));
     });
 
     test('depth tracks the descent on the normalised scale', () {
@@ -121,36 +135,29 @@ void main() {
       final m = squats();
       var t = calibrate(m);
 
-      m.process(squatFrame(70, t));
-      expect(m.diagnostics.gates.containsKey(Gate.timing), isFalse);
+      expect(timingWhile(m, 70, t, 900), isNull);
 
-      t += 1200;
-      m.process(squatFrame(175, t));
-      expect(m.diagnostics.gates[Gate.timing], isTrue);
+      t += 900;
+      expect(timingWhile(m, 175, t, 900), isTrue);
     });
 
     test('a rep taken too fast fails the timing gate', () {
       final m = squats();
       var t = calibrate(m);
 
-      m.process(squatFrame(70, t));
-      t += 50;
-      m.process(squatFrame(175, t));
+      timingWhile(m, 70, t, 250);
+      t += 250;
 
-      expect(m.diagnostics.gates[Gate.timing], isFalse);
+      expect(timingWhile(m, 175, t, 900), isFalse);
       expect(m.reps, 0, reason: 'the gate and the count must agree');
     });
 
     test('a rep stalled at the bottom fails it too', () {
       final m = squats();
-      var t = calibrate(m);
+      final t = calibrate(m);
       final profile = ExerciseProfile.of(ExerciseType.squat);
 
-      m.process(squatFrame(70, t));
-      t += profile.maxRepMs + 500;
-      m.process(squatFrame(70, t));
-
-      expect(m.diagnostics.gates[Gate.timing], isFalse);
+      expect(timingWhile(m, 70, t, profile.maxRepMs + 1000), isFalse);
     });
 
     test('the agreement gate is true for exercises with one signal', () {

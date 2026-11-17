@@ -32,15 +32,34 @@ void main() {
       final rad = torsoAngle * math.pi / 180.0;
       const hipX = 0.5;
       const hipY = 0.5;
+      final shoulder = at(
+        hipX + 0.15 * math.cos(rad),
+        hipY - 0.15 * math.sin(rad),
+      );
+      // Seen side-on, so left and right coincide. The check only runs from
+      // the side; front-on the hip angle it measures is noise.
       return frameWith(<int, Landmark>{
         Lm.leftHip: at(hipX, hipY),
+        Lm.rightHip: at(hipX, hipY),
         Lm.leftKnee: at(hipX + 0.1, hipY),
-        Lm.leftShoulder: at(
-          hipX + 0.15 * math.cos(rad),
-          hipY - 0.15 * math.sin(rad),
-        ),
+        Lm.rightKnee: at(hipX + 0.1, hipY),
+        Lm.leftShoulder: shoulder,
+        Lm.rightShoulder: shoulder,
       });
     }
+
+    test('a fold seen front-on is not judged', () {
+      // Shoulders a torso-width apart: the camera faces the athlete, the
+      // thigh points at the lens, and the projected hip angle means nothing.
+      final frontOn = frameWith(<int, Landmark>{
+        Lm.leftHip: at(0.5, 0.5),
+        Lm.leftKnee: at(0.6, 0.5),
+        Lm.leftShoulder: at(0.63, 0.43),
+        Lm.rightShoulder: at(0.4, 0.43),
+      });
+
+      expect(FormValidator.check(profile, frontOn).isOk, isTrue);
+    });
 
     test('an upright torso passes', () {
       final verdict = FormValidator.check(profile, squatTorso(90));
@@ -56,10 +75,12 @@ void main() {
     });
 
     test('folding forward at the hip is flagged', () {
-      final verdict = FormValidator.check(profile, squatTorso(40));
+      // 25, not 40: a deep squat closes the hip to 45-60 degrees, and the
+      // old floor of 55 was voiding exactly those reps on real footage.
+      final verdict = FormValidator.check(profile, squatTorso(25));
 
       expect(verdict.hint, Hint.backNotStraight);
-      expect(verdict.measured, closeTo(40, 0.5));
+      expect(verdict.measured, closeTo(25, 0.5));
     });
 
     test('the tolerance boundary is exact', () {

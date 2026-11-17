@@ -58,7 +58,12 @@ class RepCycle {
       return deepEnough ? CycleEvent.completed : CycleEvent.shallow;
     }
 
-    if (depth < _top) _top = depth;
+    if (depth < _top) {
+      // A new low is a new resting level, and nothing above the old one was
+      // an excursion from it.
+      _top = depth;
+      _peak = depth;
+    }
     if (depth > _peak) _peak = depth;
 
     if (depth - _top >= cycleEnterProminence) {

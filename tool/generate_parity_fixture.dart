@@ -17,6 +17,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:reveille/domain/rep/exercise_profile.dart';
+import 'package:reveille/domain/rep/joint_angle.dart';
+import 'package:reveille/domain/rep/rep_state_machine.dart';
+
+import 'corpus/scenarios.dart';
+
 /// One frame, possibly repeated to stand in for a run of identical samples.
 class Frame {
   Frame(this.timestampMs, this.landmarks, {this.repeat = 1, this.stepMs = 33});
@@ -64,9 +70,50 @@ class ParityCase {
   final String exercise;
   final int repTarget;
   final List<Frame> frames;
+
+  /// What the author of the case believed should happen. Kept as a statement
+  /// of intent and printed against the engine's answer on every regeneration;
+  /// what the fixture *stores* is the reference engine's answer, below.
   final int expectedReps;
   final List<String> expectedHints;
   final String why;
+
+  int referenceReps = 0;
+  List<String> referenceHints = <String>[];
+
+  /// Runs the Dart reference engine over the case exactly as a port's parity
+  /// test does. The fixture is a cross-language contract — "do what the
+  /// reference does, to the bit" — so the reference is where its expected
+  /// values come from. Whether the reference is *right* is the job of the
+  /// behaviour tests and the replay harness, not of this file.
+  void runReference() {
+    final machine = RepStateMachine(
+      profile: ExerciseProfile.of(ExerciseType.fromWire(exercise)),
+      repTarget: repTarget,
+    )..begin();
+    referenceHints = <String>[];
+    for (final frame in frames) {
+      final landmarks = <Landmark>[
+        for (final l in frame.landmarks)
+          Landmark(x: l[0], y: l[1], confidence: l[2]),
+      ];
+      for (var i = 0; i < frame.repeat; i++) {
+        final hint = machine
+            .process(
+              PoseFrame(
+                landmarks: landmarks,
+                timestampMs: frame.timestampMs + i * frame.stepMs,
+              ),
+            )
+            ?.hint;
+        if (hint != null &&
+            (referenceHints.isEmpty || referenceHints.last != hint)) {
+          referenceHints.add(hint);
+        }
+      }
+    }
+    referenceReps = machine.reps;
+  }
 
   Map<String, Object?> toJson() => <String, Object?>{
     'name': name,
@@ -74,8 +121,8 @@ class ParityCase {
     'exercise': exercise,
     'repTarget': repTarget,
     'frames': frames.map((f) => f.toJson()).toList(),
-    'expectedReps': expectedReps,
-    'expectedHints': fullExpectedHints,
+    'expectedReps': referenceReps,
+    'expectedHints': referenceHints,
   };
 }
 
@@ -630,6 +677,137 @@ void main() {
       expectedHints: <String>['out_of_frame'],
     ),
   ];
+
+  // Held poses. The engine now ignores anything that lasts a frame or two —
+  // that is the point of the grace window and the fault hold — so the cases
+  // that prove a fault or a loss still bites have to hold it.
+  List<Frame> held(int fromMs, List<List<double>> pose, int forMs) => <Frame>[
+    Frame(fromMs, pose, repeat: forMs ~/ 33),
+  ];
+  cases.addAll(<ParityCase>[
+    ParityCase(
+      name: 'squat: held fold is back_not_straight and voids the rep',
+      exercise: 'squat',
+      why: 'a sustained form fault must still void the rep',
+      frames: <Frame>[
+        calibration(squatPose(standing)),
+        ...held(1700, squatPoseFoldedTorso(deep), 900),
+        ...held(2600, squatPose(standing), 600),
+      ],
+      expectedReps: 0,
+      expectedHints: <String>['back_not_straight'],
+    ),
+    ParityCase(
+      name: 'squat: sustained dropout mid-descent invalidates the rep',
+      exercise: 'squat',
+      why: 'past the grace window, a rep nobody saw the bottom of is void',
+      frames: <Frame>[
+        calibration(squatPose(standing)),
+        ...held(1700, squatPose(deep), 500),
+        ...held(2200, squatPose(deep, confidence: 0.2), 900),
+        ...held(3100, squatPose(standing), 600),
+      ],
+      expectedReps: 0,
+      expectedHints: <String>['out_of_frame'],
+    ),
+    ParityCase(
+      name: 'squat: brief dropout mid-descent is ridden through',
+      exercise: 'squat',
+      why: 'the grace window: two lost frames must not cost a rep',
+      frames: <Frame>[
+        calibration(squatPose(standing)),
+        ...held(1700, squatPose(deep), 500),
+        ...held(2200, squatPose(deep, confidence: 0.2), 70),
+        ...held(2270, squatPose(deep), 300),
+        ...held(2570, squatPose(standing), 600),
+      ],
+      expectedReps: 1,
+      expectedHints: <String>[],
+    ),
+    ParityCase(
+      name: 'squat: a bounce quicker than any real rep is too-fast',
+      exercise: 'squat',
+      why: 'the timing floor, measured over the whole rep',
+      frames: <Frame>[
+        calibration(squatPose(standing)),
+        ...held(1700, squatPose(deep), 300),
+        ...held(2000, squatPose(standing), 600),
+      ],
+      expectedReps: 0,
+      expectedHints: <String>['too_fast'],
+    ),
+    ParityCase(
+      name: 'squat: an empty room is no_person',
+      exercise: 'squat',
+      why: 'no_person and out_of_frame are different instructions',
+      frames: <Frame>[
+        calibration(squatPose(standing)),
+        ...held(1700, squatPose(standing, confidence: 0), 900),
+      ],
+      expectedReps: 0,
+      expectedHints: <String>['no_person'],
+    ),
+    ParityCase(
+      name: 'jumpingJack: three held jacks count on the way down',
+      exercise: 'jumpingJack',
+      why: 'a jack rests arms-down and counts when the arms return',
+      frames: <Frame>[
+        calibration(jackPose(20)),
+        for (var i = 0; i < 3; i++) ...<Frame>[
+          ...held(1700 + i * 900, jackPose(160), 450),
+          ...held(2150 + i * 900, jackPose(20), 450),
+        ],
+      ],
+      expectedReps: 3,
+      expectedHints: <String>[],
+    ),
+  ]);
+
+  // Dense, noisy sequences. The hand-built cases above jump between a few
+  // poses; these move continuously with jitter and dropouts, so a port whose
+  // smoothing or cycle detection differs in any bit drifts and is caught.
+  final corpus = buildSyntheticCorpus();
+  for (final name in <String>[
+    'squat_diagonal_dark',
+    'squat_front_noisy',
+    'jack_front_dark',
+    'pushup_side_noisy',
+    'knee_side_dark',
+    'incline_side_far_hidden',
+    'floor_noisy',
+  ]) {
+    final clip = corpus.firstWhere((c) => c.name == name);
+    cases.add(
+      ParityCase(
+        name: 'dense: $name',
+        exercise: clip.exercise,
+        why: 'continuous noisy motion; smoothing must match to the bit',
+        frames: <Frame>[
+          for (final s in clip.samples.take(140))
+            Frame(s['t']! as int, <List<double>>[
+              for (var i = 0; i < landmarkCount; i++)
+                (s['lm']! as List<double>).sublist(i * 3, i * 3 + 3),
+            ]),
+        ],
+        expectedReps: -1,
+        expectedHints: <String>[],
+      ),
+    );
+  }
+
+  for (final c in cases) {
+    c.runReference();
+    if (c.expectedReps < 0) continue;
+    final sameHints =
+        c.fullExpectedHints.join(',') == c.referenceHints.join(',');
+    if (c.referenceReps != c.expectedReps || !sameHints) {
+      stdout.writeln(
+        'INTENT DIFFERS  ${c.name}\n'
+        '    intended ${c.expectedReps} ${c.fullExpectedHints}\n'
+        '    engine   ${c.referenceReps} ${c.referenceHints}',
+      );
+    }
+  }
 
   final json = <String, Object?>{
     'version': 1,

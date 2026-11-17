@@ -197,7 +197,7 @@ const cycleEnterProminence = 0.45;
 /// The shallowest peak that still counts. 0.8 is a 112 degree knee or a 111
 /// degree elbow: within a dozen degrees of textbook, and well clear of a
 /// half rep.
-const cycleMinPeakDepth = 0.8;
+const cycleMinPeakDepth = 0.85;
 
 /// A rep is complete once this fraction of its own excursion remains.
 const cycleReturnFraction = 0.35;
@@ -326,7 +326,17 @@ const pushupFullDisplacementTorsoFraction = 0.28;
 /// The fused pushup depth may run at most this far ahead of the weaker of
 /// its two signals. A real rep bends the elbow *and* lowers the shoulder;
 /// jitter moves one of them at a time, and averaging let that through.
-const pushupCorroborationSlack = 0.15;
+const pushupCorroborationSlack = 0.30;
+
+/// The hints that mean "that was not a rep", as opposed to "that was a rep,
+/// done poorly".
+///
+/// A half jack is not a jack: the arms or the legs did not do the movement,
+/// so nothing may count. Sagging hips in a pushup are a different matter —
+/// the athlete went down and came back up, and refusing to count it leaves
+/// someone at 5am doing pushups at an alarm that will not stop. Form faults
+/// outside this set are shown and not punished.
+const repVoidingHints = <String>{'arms_not_up', 'feet_not_apart'};
 
 /// How quickly a resting baseline follows the athlete when they stand taller
 /// or press higher than it, per frame. Slow on purpose: jumping straight to
@@ -362,8 +372,9 @@ const _jackLandmarks = <int>{
   Lm.rightWrist,
   Lm.leftHip,
   Lm.rightHip,
-  Lm.leftAnkle,
-  Lm.rightAnkle,
+  // Not the ankles: a phone on the floor crops feet constantly, and the arms
+  // are what the count is read from. The form check still uses them when it
+  // can see them.
 };
 
 const _pushupLandmarks = <int>{
@@ -438,7 +449,7 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
     type: ExerciseType.pushup,
     downThreshold: _pushupDown,
     upThreshold: _pushupUp,
-    minRepMs: 800,
+    minRepMs: 550,
     maxRepMs: 10000,
     confidenceFloor:
         0.4, // lower: prone bodies detect worse, fusion compensates
@@ -454,7 +465,7 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
     type: ExerciseType.kneePushup,
     downThreshold: _pushupDown,
     upThreshold: _pushupUp,
-    minRepMs: 800,
+    minRepMs: 550,
     maxRepMs: 10000,
     confidenceFloor: 0.4,
     requiredLandmarks: _kneePushupLandmarks,
@@ -469,7 +480,7 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
     type: ExerciseType.inclinePushup,
     downThreshold: 105.0,
     upThreshold: _pushupUp,
-    minRepMs: 700,
+    minRepMs: 550,
     maxRepMs: 10000,
     confidenceFloor: 0.4,
     requiredLandmarks: _pushupLandmarks,

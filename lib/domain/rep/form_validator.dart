@@ -113,6 +113,12 @@ abstract final class FormValidator {
     final armsUp =
         frame[Lm.leftWrist].y < nose.y && frame[Lm.rightWrist].y < nose.y;
 
+    // Feet are the first thing to leave a propped phone's frame. Judging a
+    // jack on ankles nobody can see invented half-rep faults all set long.
+    if (!frame[Lm.leftAnkle].isReliable || !frame[Lm.rightAnkle].isReliable) {
+      return armsUp ? FormVerdict.ok : const FormVerdict(hint: Hint.armsNotUp);
+    }
+
     final ankleGap = (frame[Lm.leftAnkle].x - frame[Lm.rightAnkle].x).abs();
     final shoulderGap = (frame[Lm.leftShoulder].x - frame[Lm.rightShoulder].x)
         .abs();

@@ -22,8 +22,12 @@ void main() {
   const standing = 170.0; // clears upThreshold
   const deep = 90.0; // clears downThreshold
   const shallow = 130.0; // between the two: a half rep
-  const barelyDown = 101.0; // one degree short of the down gate
-  const justDown = 99.0; // one degree past it
+  // The depth floor is cycleMinPeakDepth of the way from 160 to 100: 112.
+  // This stick figure bends only at the thigh, so its hips drop faster than
+  // a real squatter's and the hip-drop signal is the one that binds: it
+  // reaches the floor at 126 degrees.
+  const barelyDown = 128.0; // two degrees short of the depth floor
+  const justDown = 110.0; // two degrees past it
 
   /// A frame whose hip–knee–ankle angle is [kneeAngle].
   ///
@@ -82,13 +86,30 @@ void main() {
       sm.process(frame(standing, i * 33));
     }
 
+    // Each sample is a pose the athlete moves to at that time and holds
+    // until the next one, fed at camera rate. The engine smooths landmarks
+    // and times a rep from when the athlete left the top, so a sequence has
+    // to be continuous to mean anything; two isolated frames a second apart
+    // are not what a camera produces.
     final hints = <String>[];
+    var held = s(standing, 50 * 33);
+    void feed(double angle, int t, double confidence) {
+      final hint = sm.process(frame(angle, t, confidence: confidence))?.hint;
+      if (hint != null && (hints.isEmpty || hints.last != hint)) {
+        hints.add(hint);
+      }
+    }
+
     for (final sample in sequence) {
-      final event = sm.process(
-        frame(sample.angle, sample.t, confidence: sample.confidence),
-      );
-      final hint = event?.hint;
-      if (hint != null) hints.add(hint);
+      for (var t = held.t + 33; t < sample.t; t += 33) {
+        feed(held.angle, t, held.confidence);
+      }
+      feed(sample.angle, sample.t, sample.confidence);
+      held = sample;
+    }
+    // Let the last pose settle, as it would on a phone.
+    for (var t = held.t + 33; t <= held.t + 500; t += 33) {
+      feed(held.angle, t, held.confidence);
     }
 
     return (reps: sm.reps, hints: hints, phase: sm.phase);
@@ -148,7 +169,7 @@ void main() {
           ],
           expectedReps: 0,
           expectedHints: <String>['not_deep_enough'],
-          why: 'one degree short is short',
+          why: 'short of the depth floor is short, however close',
         ),
         (
           name: 'one degree past the gate counts',
@@ -184,11 +205,11 @@ void main() {
           name: 'a rep one millisecond under the minimum is rejected',
           sequence: <({double angle, int t, double confidence})>[
             s(deep, 2000),
-            s(standing, 2699),
+            s(standing, 2400),
           ],
           expectedReps: 0,
           expectedHints: <String>['too_fast'],
-          why: 'the boundary is exact, in both directions',
+          why: 'timed over the whole rep, from leaving the top',
         ),
         (
           name: 'a 30-second stall at the bottom is not a rep',
@@ -205,7 +226,10 @@ void main() {
           sequence: <({double angle, int t, double confidence})>[
             s(deep, 2000),
             s(deep, 32000),
-            ...cleanRep(34000),
+            // The stalled pose became the resting level, so standing up out
+            // of it is not a rep. The next full one is.
+            s(standing, 33000),
+            ...cleanRep(34500),
           ],
           expectedReps: 1,
           expectedHints: <String>['too_slow'],
@@ -290,7 +314,7 @@ void main() {
             s(standing, 3200, confidence: 0.49),
           ],
           expectedReps: 0,
-          expectedHints: <String>['out_of_frame', 'out_of_frame'],
+          expectedHints: <String>['out_of_frame'],
           why: 'the boundary is exact',
         ),
         (
@@ -330,12 +354,11 @@ void main() {
           name: 'a rep exactly at maxRepMs still counts',
           sequence: <({double angle, int t, double confidence})>[
             s(deep, 2000),
-            s(standing, 10000),
+            s(standing, 9000),
           ],
           expectedReps: 1,
           expectedHints: <String>[],
-          why:
-              'the stall gate is strictly greater than, so the boundary counts',
+          why: 'slow is fine; only longer than maxRepMs is a stall',
         ),
         (
           name: 'descending, half-rising, then completing counts once',

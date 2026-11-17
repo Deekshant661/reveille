@@ -63,9 +63,12 @@ class PoseAnalyzer(
         val rotation = proxy.imageInfo.rotationDegrees
         val input = InputImage.fromMediaImage(mediaImage, rotation)
         val (width, height) = UprightSize.of(proxy.width, proxy.height, rotation)
+        // Capture time, not result-arrival time: inference latency varies per
+        // frame and would otherwise distort every rep-duration and smoothing dt.
+        val capturedMs = proxy.imageInfo.timestamp / 1_000_000
 
         detector.process(input)
-            .addOnSuccessListener { pose -> onPose(pose, width, height) }
+            .addOnSuccessListener { pose -> onPose(pose, width, height, capturedMs) }
             .addOnFailureListener { e ->
                 Log.e(TAG, "Pose detection failed", e)
                 emit(
@@ -84,7 +87,7 @@ class PoseAnalyzer(
             .addOnCompleteListener { proxy.close() }
     }
 
-    private fun onPose(pose: Pose, width: Int, height: Int) {
+    private fun onPose(pose: Pose, width: Int, height: Int, capturedMs: Long) {
         tickFps()
 
         // Consumed between frames rather than mid-frame, so a recalibrate
@@ -92,7 +95,7 @@ class PoseAnalyzer(
         if (MissionCommands.consumeRecalibrate()) machine.recalibrate()
 
         val landmarks = toLandmarks(pose, width, height)
-        val frame = PoseFrame(landmarks, System.currentTimeMillis())
+        val frame = PoseFrame(landmarks, capturedMs)
         val event = machine.process(frame) ?: return
         val diag = machine.diagnostics
 

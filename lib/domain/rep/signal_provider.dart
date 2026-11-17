@@ -302,16 +302,14 @@ class FusedSignalProvider implements SignalProvider {
     final reading = _fusion.read(frame);
     _last = reading;
 
-    // Refusing to count on disagreement is deliberate: a false positive sends
-    // the user back to bed having done nothing, which is worse than a missed
-    // rep they will simply repeat.
-    if (reading.disagree) {
-      return const SignalReading(hint: Hint.signalsDisagree);
-    }
-
+    // Disagreement no longer discards the frame. The fusion already holds the
+    // depth down to what the weaker signal corroborates, which is the
+    // protection against a false rep; refusing the frame as well only cost
+    // real ones. The hint still goes out so the athlete learns why.
     return SignalReading(
       depth: reading.normalisedDepth,
       confidence: reading.confidence,
+      hint: reading.disagree ? Hint.signalsDisagree : null,
     );
   }
 }

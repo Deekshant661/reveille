@@ -48,3 +48,7 @@ key.properties
 # NOTE: *.g.dart and *.freezed.dart are deliberately NOT ignored.
 # Drift and Freezed output is committed so a clean clone builds and the test
 # suite runs without a build_runner pass first. Do not add them here.
+
+# Landmarks derived from RepCount-A, which is released for academic research
+# only. Regenerate with tool/corpus/extract_real.py; never commit or ship.
+test/corpus/real/

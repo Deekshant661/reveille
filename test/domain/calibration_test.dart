@@ -159,11 +159,29 @@ void main() {
           0,
           overrides: <int, Landmark>{
             Lm.leftShoulder: const Landmark(x: 0.45, y: 0.2, confidence: 0.2),
+            Lm.rightShoulder: const Landmark(x: 0.55, y: 0.2, confidence: 0.2),
           },
         ),
       );
 
       expect(status.hint, Hint.outOfFrame);
+    });
+
+    test('one hidden side does not block a squat', () {
+      // Side-on, the far shoulder is behind the near one. Demanding both was
+      // demanding something no side-on camera can provide.
+      final c = CalibrationEvaluator(squat);
+
+      final status = c.evaluate(
+        frame(
+          0,
+          overrides: <int, Landmark>{
+            Lm.leftShoulder: const Landmark(x: 0.45, y: 0.2, confidence: 0.2),
+          },
+        ),
+      );
+
+      expect(status.hint, Hint.getIntoPosition);
     });
 
     test('a well-framed body reports getIntoPosition while holding', () {

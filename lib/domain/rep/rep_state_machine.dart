@@ -228,7 +228,11 @@ class RepStateMachine {
 
     _signal.calibrate(frame);
     _phase = RepPhase.ready;
-    _needsCycleReset = true;
+    // Rest is the pose they just held still in, not whatever the next frame
+    // reads. A frame arriving mid-descent would otherwise anchor "rest" at
+    // the bottom of a rep, and nothing would ever count.
+    _cycle.reset(_signal.read(frame).depth ?? 0, frame.timestampMs);
+    _needsCycleReset = false;
     return _emit();
   }
 
@@ -284,7 +288,8 @@ class RepStateMachine {
     }
 
     final event = _cycle.update(depth, now);
-    if (_cycle.descending && fault != null) {
+    final voids = fault != null && repVoidingHints.contains(fault);
+    if (_cycle.descending && voids) {
       _formBrokenThisRep = true;
       _brokenFormHint = fault;
     }
@@ -292,7 +297,7 @@ class RepStateMachine {
     switch (event) {
       case CycleEvent.descended:
         _phase = RepPhase.down;
-        _formBrokenThisRep = fault != null;
+        _formBrokenThisRep = voids;
         _brokenFormHint = fault;
         return _emit();
 

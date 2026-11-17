@@ -106,10 +106,25 @@ void main() {
     expect(sm.reps, 1);
   });
 
+  /// Holds a pose at camera rate and returns every hint raised meanwhile. A
+  /// rep is timed from when the athlete left the top and faults must persist,
+  /// so the cases about time need continuous frames, not two isolated ones.
+  List<String> hold(double angle, int from, int to, {double confidence = 1}) {
+    final hints = <String>[];
+    for (var t = from; t < to; t += 33) {
+      final hint = sm
+          .process(squatFrame(angle, t, confidence: confidence))
+          ?.hint;
+      if (hint != null) hints.add(hint);
+    }
+    return hints;
+  }
+
   test('rejects a rep that is too fast', () {
-    sm.process(squatFrame(90, 2000));
-    final e = sm.process(squatFrame(170, 2300)); // 300ms < minRepMs
-    expect(e?.hint, Hint.tooFast);
+    hold(170, 1650, 2000);
+    hold(90, 2000, 2300); // down and up inside 400ms
+    final hints = hold(170, 2300, 2800);
+    expect(hints, contains(Hint.tooFast));
     expect(sm.reps, 0);
   });
 
@@ -129,11 +144,22 @@ void main() {
   });
 
   test('losing tracking mid-descent invalidates the rep', () {
-    sm.process(squatFrame(90, 2000));
-    sm.process(squatFrame(90, 2100, confidence: 0.1)); // lost
-    final e = sm.process(squatFrame(170, 3400));
-    expect(e?.repCounted, isFalse);
+    hold(170, 1650, 2000);
+    hold(90, 2000, 2400);
+    hold(90, 2400, 3200, confidence: 0.1); // lost for longer than the grace
+    hold(170, 3200, 3700);
     expect(sm.reps, 0);
+  });
+
+  test('a dropout of a couple of frames does not cost the rep', () {
+    // The pose model blinking is not the athlete leaving. One bad frame used
+    // to cancel the rep in progress.
+    hold(170, 1650, 2000);
+    hold(90, 2000, 2400);
+    hold(90, 2400, 2470, confidence: 0.1);
+    hold(90, 2470, 2800);
+    hold(170, 2800, 3300);
+    expect(sm.reps, 1);
   });
 
   test('a long stall at the bottom is not a rep', () {
