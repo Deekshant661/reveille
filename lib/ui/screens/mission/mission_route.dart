@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,7 @@ import '../../../domain/models/alarm.dart';
 import '../../../domain/models/mission.dart';
 import '../../../domain/rep/rep_state_machine.dart' show RepPhase;
 import '../../../l10n/strings.dart';
+import '../../theme/motion.dart';
 import '../../../platform/alarm_channel.dart';
 import '../../../platform/mission_channel.dart';
 import '../../../router.dart';
@@ -187,6 +189,10 @@ class _MissionRouteState extends ConsumerState<MissionRoute> {
       event: _event,
       repTarget: mission.repTarget,
       exercise: mission.exercise,
+      // Ten seconds in release, as the spec requires. Holding ten seconds on
+      // every run makes the mission impossible to test by hand, and a debug
+      // build is not where that guarantee has to hold.
+      abortHold: kReleaseMode ? Motion.abortHold : Motion.abortHoldDebug,
       onAbort: () => unawaited(_finish(MissionOutcome.aborted)),
     );
   }

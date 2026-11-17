@@ -19,6 +19,9 @@ abstract final class AlarmListStrings {
   static const String nextAlarmLabel = 'Next alarm';
   static const String allAlarmsLabel = 'All alarms';
   static const String addAlarm = 'Add alarm';
+
+  /// Debug-only practice entry. Never rendered in a release build.
+  static const String practiceSemantics = 'Practice a mission';
   static const String addAlarmSemantics = 'Add a new alarm';
   static const String settingsSemantics = 'Settings';
   static const String statsSemantics = 'Stats and streaks';

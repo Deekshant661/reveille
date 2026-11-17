@@ -28,6 +28,7 @@ class AlarmListScreen extends ConsumerWidget {
     this.onEditAlarm,
     this.onOpenSettings,
     this.onOpenStats,
+    this.onPractice,
     this.now,
     this.location,
   });
@@ -36,6 +37,9 @@ class AlarmListScreen extends ConsumerWidget {
   final void Function(Alarm alarm)? onEditAlarm;
   final VoidCallback? onOpenSettings;
   final VoidCallback? onOpenStats;
+
+  /// Debug only: opens the mission screen without waiting for an alarm.
+  final VoidCallback? onPractice;
 
   /// Injectable so the hero's duration is testable without a fake clock.
   final DateTime? now;
@@ -60,6 +64,7 @@ class AlarmListScreen extends ConsumerWidget {
             onEditAlarm: onEditAlarm,
             onOpenSettings: onOpenSettings,
             onOpenStats: onOpenStats,
+            onPractice: onPractice,
             onToggle: (alarm, enabled) => ref
                 .read(alarmRepositoryProvider)
                 .setEnabled(alarm.id, enabled: enabled),
@@ -80,6 +85,7 @@ class _Loaded extends StatelessWidget {
     this.onEditAlarm,
     this.onOpenSettings,
     this.onOpenStats,
+    this.onPractice,
   });
 
   final List<Alarm> alarms;
@@ -90,6 +96,9 @@ class _Loaded extends StatelessWidget {
   final void Function(Alarm alarm)? onEditAlarm;
   final VoidCallback? onOpenSettings;
   final VoidCallback? onOpenStats;
+
+  /// Debug only: opens the mission screen without waiting for an alarm.
+  final VoidCallback? onPractice;
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +116,11 @@ class _Loaded extends StatelessWidget {
             Space.s8 + Sizes.primaryButtonHeight,
           ),
           children: <Widget>[
-            _Header(onOpenSettings: onOpenSettings, onOpenStats: onOpenStats),
+            _Header(
+              onOpenSettings: onOpenSettings,
+              onOpenStats: onOpenStats,
+              onPractice: onPractice,
+            ),
             const Gap.s6(),
             _NextAlarmHero(next: next, now: now),
             const Gap.s5(),
@@ -159,10 +172,13 @@ class _Loaded extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({this.onOpenSettings, this.onOpenStats});
+  const _Header({this.onOpenSettings, this.onOpenStats, this.onPractice});
 
   final VoidCallback? onOpenSettings;
   final VoidCallback? onOpenStats;
+
+  /// Debug only: opens the mission screen without waiting for an alarm.
+  final VoidCallback? onPractice;
 
   @override
   Widget build(BuildContext context) {
@@ -177,6 +193,26 @@ class _Header extends StatelessWidget {
             // Stats sits beside settings rather than behind it: the streak is
             // the only thing an abort costs you, so it has to be visible
             // without hunting for it.
+            // Debug only, and deliberately first: this is the test harness,
+            // not a feature. `onPractice` is null in release, so the whole
+            // row collapses to stats and settings.
+            if (onPractice != null)
+              Semantics(
+                button: true,
+                label: AlarmListStrings.practiceSemantics,
+                child: GestureDetector(
+                  onTap: onPractice,
+                  behavior: HitTestBehavior.opaque,
+                  child: SizedBox(
+                    width: Sizes.minTarget,
+                    height: Sizes.minTarget,
+                    child: Icon(
+                      Icons.play_circle_outline,
+                      color: colors.sodium,
+                    ),
+                  ),
+                ),
+              ),
             Semantics(
               button: true,
               label: AlarmListStrings.statsSemantics,

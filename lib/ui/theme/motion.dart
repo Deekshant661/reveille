@@ -15,6 +15,14 @@ abstract final class Motion {
   /// define the default.
   static const Duration abortHold = Duration(seconds: 10);
 
+  /// The abort hold in debug builds.
+  ///
+  /// The real one is ten seconds on purpose — an abort must not happen by
+  /// accident at 5am. But holding a button for ten seconds on every run makes
+  /// the mission screen impractical to test by hand, and a debug build is not
+  /// where that guarantee has to hold.
+  static const Duration abortHoldDebug = Duration(milliseconds: 800);
+
   /// How far out the onboarding test alarm is scheduled. A product constant
   /// like [abortHold] rather than a motion token, and it lives here for the
   /// same reason: it is a duration, and exactly one place should define it.

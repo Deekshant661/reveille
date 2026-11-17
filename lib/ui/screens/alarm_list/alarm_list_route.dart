@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -44,6 +45,15 @@ class AlarmListRoute extends ConsumerWidget {
     return AlarmListScreen(
       onOpenSettings: () => context.push(Routes.settings),
       onOpenStats: () => context.push(Routes.stats),
+      // Debug only. The practice route has existed since P2 but nothing ever
+      // linked to it, so the only way to reach the mission screen was to set
+      // an alarm and wait for it — which is exactly as slow as it sounds.
+      onPractice: kReleaseMode
+          ? null
+          : () => context.push(
+              Routes.practice,
+              extra: ref.read(alarmsProvider).value?.firstOrNull?.mission,
+            ),
       onAddAlarm: () => context.push(Routes.alarmEdit),
       onEditAlarm: (alarm) => context.push('${Routes.alarmEdit}/${alarm.id}'),
     );
