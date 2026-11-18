@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../data/corpus_recorder.dart';
 import '../../../data/mission_controller.dart';
 import '../../../data/providers.dart';
 import '../../../domain/models/alarm.dart';
@@ -12,6 +13,7 @@ import '../../../domain/models/mission.dart';
 import '../../../domain/rep/rep_state_machine.dart' show RepPhase;
 import '../../../l10n/strings.dart';
 import '../../theme/motion.dart';
+import '../debug/corpus_route.dart';
 import '../../../platform/alarm_channel.dart';
 import '../../../platform/mission_channel.dart';
 import '../../../router.dart';
@@ -65,6 +67,16 @@ class _MissionRouteState extends ConsumerState<MissionRoute> {
 
   Alarm? _alarm;
 
+  /// Debug builds record every mission's landmarks so a set done once on a
+  /// real phone can be replayed through the engine any number of times.
+  ///
+  /// Wired into the real mission rather than a separate screen on purpose:
+  /// the calibration frames are part of what goes wrong, and a recorder you
+  /// have to remember to open is a recorder that is never on when it matters.
+  /// Landmarks only — [CorpusRecorder] rejects anything that is not 99 finite
+  /// numbers in 0..1, so no frame can reach the file.
+  CorpusRecorder? _recorder;
+
   MissionConfig get _mission =>
       widget.practice ?? _alarm?.mission ?? const MissionConfig();
 
@@ -91,6 +103,13 @@ class _MissionRouteState extends ConsumerState<MissionRoute> {
     // subscription set up afterwards would be listening.
     _sub = widget.missionChannel.events().listen(_onEvent);
 
+    if (!kReleaseMode) {
+      _recorder = CorpusRecorder(
+        write: CorpusRoute.writeToDocuments,
+        exercise: _mission.exercise,
+      );
+    }
+
     final alarm = _lookup();
     _alarm = alarm;
 
@@ -116,6 +135,18 @@ class _MissionRouteState extends ConsumerState<MissionRoute> {
     if (!mounted) return;
     setState(() => _event = event);
 
+    if (event.landmarks.isNotEmpty) {
+      // groundTruthReps stays 0: nobody can tap a counter mid-pushup. The
+      // true count comes from the person afterwards and is written into the
+      // file when it is analysed.
+      _recorder?.add(
+        timestampMs: DateTime.now().millisecondsSinceEpoch,
+        landmarks: event.landmarks,
+        groundTruthReps: 0,
+        engineReps: event.reps,
+      );
+    }
+
     if (event.phase == RepPhase.complete) {
       unawaited(_finish(MissionOutcome.completed));
     }
@@ -131,6 +162,14 @@ class _MissionRouteState extends ConsumerState<MissionRoute> {
     // further events are handled either way, so nothing is gained by waiting.
     unawaited(_sub?.cancel());
     _sub = null;
+
+    // Before the controller runs, so a recording survives a mission that ends
+    // in a failure or an abort — those are the ones worth looking at.
+    final recorder = _recorder;
+    _recorder = null;
+    if (recorder != null) {
+      unawaited(recorder.save(startedAt: _startedAt));
+    }
 
     final controller = MissionController(
       alarmChannel: widget.alarmChannel,

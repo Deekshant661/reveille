@@ -52,3 +52,7 @@ key.properties
 # Landmarks derived from RepCount-A, which is released for academic research
 # only. Regenerate with tool/corpus/extract_real.py; never commit or ship.
 test/corpus/real/
+
+# Mission recordings pulled off a phone. Landmark coordinates of a real
+# person's body — personal data, and never needed by the build.
+test/corpus/device/

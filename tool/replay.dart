@@ -112,9 +112,16 @@ List<ClipResult> _replayFile(File file) {
   final samples = (json['samples']! as List<Object?>)
       .cast<Map<String, Object?>>();
   final wire = json['exercise']! as String;
+  // `device` is its own row in the table: a set recorded on the phone it
+  // ships on, at the placement a real person chose, is much stronger evidence
+  // than gym footage put through a desktop pose model.
   final kind =
       json['kind'] as String? ??
-      (file.path.contains('synthetic') ? 'synthetic' : 'real');
+      (file.path.contains('synthetic')
+          ? 'synthetic'
+          : file.path.contains('device')
+          ? 'device'
+          : 'real');
   final truth =
       (json['truthReps'] as num?)?.toInt() ??
       (samples.isEmpty ? 0 : (samples.last['truth'] as num?)?.toInt() ?? 0);
