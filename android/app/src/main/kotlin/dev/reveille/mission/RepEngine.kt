@@ -87,7 +87,6 @@ data class ExerciseProfile(
     val usesSignalFusion: Boolean = false,
     val elbowWeight: Double = 0.0,
     val displacementWeight: Double = 0.0,
-    val usesApparentSize: Boolean = false,
     val holdsDownThroughLoss: Boolean = false,
     /** Rest is [downThreshold] and the rep moves the angle up: jumping jacks. */
     val countsUpward: Boolean = false,
@@ -139,6 +138,12 @@ data class ExerciseProfile(
             Lm.LEFT_HIP, Lm.RIGHT_HIP, Lm.LEFT_KNEE, Lm.RIGHT_KNEE,
             Lm.LEFT_ANKLE, Lm.RIGHT_ANKLE, Lm.LEFT_SHOULDER, Lm.RIGHT_SHOULDER,
         )
+        /** Phone flat on the floor: the arms are what it can measure. */
+        private val FLOOR_PUSHUP_LANDMARKS = setOf(
+            Lm.LEFT_SHOULDER, Lm.RIGHT_SHOULDER, Lm.LEFT_ELBOW, Lm.RIGHT_ELBOW,
+            Lm.LEFT_WRIST, Lm.RIGHT_WRIST,
+        )
+
         private val JACK_LANDMARKS = setOf(
             Lm.LEFT_SHOULDER, Lm.RIGHT_SHOULDER, Lm.LEFT_ELBOW, Lm.RIGHT_ELBOW,
             Lm.LEFT_WRIST, Lm.RIGHT_WRIST, Lm.LEFT_HIP, Lm.RIGHT_HIP,
@@ -239,17 +244,21 @@ data class ExerciseProfile(
             // Phone flat under the face; see the Dart profile for the why.
             "floorPushup" to ExerciseProfile(
                 type = "floorPushup",
-                downThreshold = 55.0,
-                upThreshold = 87.0,
-                minRepMs = 600,
+                // 125, not the side-on 100: the camera is underneath the
+                // athlete and the forearm is foreshortened, so a full rep
+                // measures shallower. From two recorded sets of 22 and 23.
+                downThreshold = 125.0,
+                upThreshold = 155.0,
+                minRepMs = 550,
                 maxRepMs = 10000,
-                confidenceFloor = 0.5,
-                requiredLandmarks = setOf(Lm.NOSE, Lm.LEFT_EYE, Lm.RIGHT_EYE),
+                confidenceFloor = 0.4,
+                requiredLandmarks = FLOOR_PUSHUP_LANDMARKS,
                 formJointTolerance = 0.0,
                 primaryJoints = listOf(
-                    JointTriple(Lm.LEFT_EYE, Lm.NOSE, Lm.RIGHT_EYE),
+                    JointTriple(Lm.LEFT_SHOULDER, Lm.LEFT_ELBOW, Lm.LEFT_WRIST),
+                    JointTriple(Lm.RIGHT_SHOULDER, Lm.RIGHT_ELBOW, Lm.RIGHT_WRIST),
                 ),
-                usesApparentSize = true,
+                gatesOnBetterSide = true,
                 holdsDownThroughLoss = true,
             ),
         )

@@ -52,7 +52,6 @@ class ExerciseProfile {
     this.usesSignalFusion = false,
     this.elbowWeight = 0.0,
     this.displacementWeight = 0.0,
-    this.usesApparentSize = false,
     this.holdsDownThroughLoss = false,
     this.countsUpward = false,
     this.gatesOnBetterSide = false,
@@ -91,12 +90,6 @@ class ExerciseProfile {
   final bool usesSignalFusion;
   final double elbowWeight;
   final double displacementWeight;
-
-  /// Counts on how big the first primary joint triple's outer pair looks,
-  /// relative to where it started, instead of on an angle. The thresholds are
-  /// then "distance from the camera, as a percentage of the starting
-  /// distance" — 100 at the top, falling as the athlete comes closer.
-  final bool usesApparentSize;
 
   /// Keeps a descent alive when tracking drops out. Right only where losing
   /// sight of the athlete at the bottom is what a good rep looks like: a face
@@ -163,7 +156,6 @@ class ExerciseProfile {
     usesSignalFusion: usesSignalFusion,
     elbowWeight: elbowWeight,
     displacementWeight: displacementWeight,
-    usesApparentSize: usesApparentSize,
     holdsDownThroughLoss: holdsDownThroughLoss,
     countsUpward: countsUpward,
     gatesOnBetterSide: gatesOnBetterSide,
@@ -182,10 +174,15 @@ const _squatDown = 100.0; // knee angle at bottom of a parallel squat
 const _squatUp = 160.0; // knee angle standing, allowing soft lock
 const _pushupDown = 100.0; // elbow angle at bottom
 const _pushupUp = 155.0; // elbow angle at top
+
+/// Elbow angle at the bottom of a pushup counted with the phone flat on the
+/// floor. Shallower than the side-on figure because the camera is underneath
+/// the athlete and the forearm is foreshortened: two recorded sets of 22 and
+/// 23 reps bottom out around 129 and 99 degrees respectively, and 125 is the
+/// tightest value that counts every real rep in both.
+const _floorPushupDown = 125.0;
 const _jackDown = 30.0; // shoulder abduction, arms at sides
 const _jackUp = 140.0; // shoulder abduction, arms overhead
-const _floorPushupDown = 55.0; // face at 55% of its starting distance
-const _floorPushupUp = 87.0; // face back to 87% of its starting distance
 
 // --- Cycle detection (rep_cycle.dart). Depth is 0 at rest, 1 at the profile's
 // full-depth angle. A rep is an excursion away from the athlete's own resting
@@ -407,8 +404,17 @@ const _kneePushupLandmarks = <int>{
   Lm.rightKnee,
 };
 
-/// Phone flat on the floor: only the face is ever in shot.
-const _floorPushupLandmarks = <int>{Lm.nose, Lm.leftEye, Lm.rightEye};
+/// Phone flat on the floor. The arms are what the camera can actually
+/// measure: from under the body it sees them side-on, and recorded sets show
+/// the elbow opening and closing cleanly once per rep.
+const _floorPushupLandmarks = <int>{
+  Lm.leftShoulder,
+  Lm.rightShoulder,
+  Lm.leftElbow,
+  Lm.rightElbow,
+  Lm.leftWrist,
+  Lm.rightWrist,
+};
 
 final Map<ExerciseType, ExerciseProfile> _profiles = {
   ExerciseType.squat: const ExerciseProfile(
@@ -498,14 +504,17 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
   ExerciseType.floorPushup: const ExerciseProfile(
     type: ExerciseType.floorPushup,
     downThreshold: _floorPushupDown,
-    upThreshold: _floorPushupUp,
-    minRepMs: 600,
+    upThreshold: _pushupUp,
+    minRepMs: 550,
     maxRepMs: 10000,
-    confidenceFloor: 0.5,
+    confidenceFloor: 0.4,
     requiredLandmarks: _floorPushupLandmarks,
     formJointTolerance: 0,
-    primaryJoints: <JointTriple>[JointTriple(Lm.leftEye, Lm.nose, Lm.rightEye)],
-    usesApparentSize: true,
+    primaryJoints: <JointTriple>[
+      JointTriple(Lm.leftShoulder, Lm.leftElbow, Lm.leftWrist),
+      JointTriple(Lm.rightShoulder, Lm.rightElbow, Lm.rightWrist),
+    ],
+    gatesOnBetterSide: true,
     holdsDownThroughLoss: true,
   ),
 };

@@ -69,73 +69,7 @@ abstract interface class SignalProvider {
     SideLock sideLock,
   ) => profile.usesSignalFusion
       ? FusedSignalProvider(profile: profile, sideLock: sideLock)
-      : profile.usesApparentSize
-      ? ApparentSizeSignalProvider(profile)
       : SingleAngleSignalProvider(profile);
-}
-
-/// Pushups with the phone flat on the floor: how much closer the face is than
-/// when the athlete held still at the top.
-///
-/// Apparent size is inversely proportional to distance, so `baseline / size`
-/// is the fraction of the starting distance left. It is reported as a
-/// percentage so the profile's thresholds, the hysteresis checks and personal
-/// calibration all treat it exactly like a joint angle.
-class ApparentSizeSignalProvider implements SignalProvider {
-  ApparentSizeSignalProvider(this.profile);
-
-  final ExerciseProfile profile;
-
-  double? _baseline;
-  double? _lastPercent;
-
-  @override
-  double? get lastPrimaryAngle => _lastPercent;
-
-  @override
-  Map<String, double> get lastSignals => const <String, double>{};
-
-  @override
-  void observe(PoseFrame frame) {}
-
-  @override
-  void calibrate(PoseFrame frame) => _baseline = _size(frame);
-
-  @override
-  void rebaseline(PoseFrame frame) => calibrate(frame);
-
-  @override
-  void reset() {
-    _baseline = null;
-    _lastPercent = null;
-  }
-
-  @override
-  SignalReading read(PoseFrame frame) {
-    final size = _size(frame);
-    final baseline = _baseline;
-    if (size == null || baseline == null) {
-      _lastPercent = null;
-      return SignalReading.unusable;
-    }
-
-    final percent = 100 * baseline / size;
-    _lastPercent = percent;
-
-    final span = profile.upThreshold - profile.downThreshold;
-    final depth = ((profile.upThreshold - percent) / span).clamp(0.0, 1.0);
-
-    return SignalReading(
-      depth: depth,
-      confidence: frame.minConfidence(profile.requiredLandmarks),
-    );
-  }
-
-  double? _size(PoseFrame frame) {
-    final pair = profile.primaryJoints.first;
-    final size = distance(frame[pair.a], frame[pair.c]);
-    return size < 1e-4 ? null : size;
-  }
 }
 
 /// Squats and jumping jacks: one joint angle, mapped onto the depth scale.

@@ -87,34 +87,15 @@ Clip _leaves(
   );
 }
 
-/// Phone flat on the floor: only the face, growing as it comes closer and
-/// lost entirely at the bottom.
-Clip _floor(
-  String name,
-  Conditions c, {
-  double travel = 0.6,
-  bool counts = true,
-}) {
-  final plan = const RepPlan(6, 2400);
-  double fraction(int ms) => 1 - travel * plan.depth(ms);
-  return render(
-    name,
-    'floorPushup',
-    _seed++,
-    c,
-    durationMs: plan.durationMs,
-    poseAt: (ms) {
-      final half = 0.08 / fraction(ms);
-      return <int, V>{
-        0: (lat: 0, fwd: 0, up: 0.45),
-        2: (lat: half, fwd: 0, up: 0.50),
-        5: (lat: -half, fwd: 0, up: 0.50),
-      };
-    },
-    truthAt: (ms) => counts ? plan.truth(ms) : 0,
-    confidenceAt: (ms) => fraction(ms) < 0.5 ? 0.1 : 1,
-  );
-}
+/// Phone flat on the floor, under the athlete.
+///
+/// Geometrically the same body as the propped variants — the mode counts the
+/// elbow now, not apparent face size — so this reuses the pushup figure. What
+/// it cannot model is the camera being *underneath*, which foreshortens the
+/// forearm; that is why the threshold for this mode comes from recorded sets
+/// rather than from here.
+Clip _floor(String name, Conditions c, {double hi = 1, bool counts = true}) =>
+    _set(name, 'floorPushup', _at(c, 90), pushup, hi: hi, counts: counts);
 
 List<Clip> buildSyntheticCorpus() {
   _seed = 1000;
@@ -285,7 +266,7 @@ List<Clip> buildSyntheticCorpus() {
     ..add(_floor('floor_clean', _clean))
     ..add(_floor('floor_noisy', _noisy))
     ..add(_floor('floor_dark', _dark))
-    ..add(_floor('floor_neg_nodding', _noisy, travel: 0.2, counts: false));
+    ..add(_floor('floor_neg_half_reps', _noisy, hi: 0.25, counts: false));
 
   return clips;
 }

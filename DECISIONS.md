@@ -1048,3 +1048,18 @@ Reversible: yes
 Options considered: commit the landmark JSON; keep it local and regenerate on demand.
 Chose: gitignore `test/corpus/real/` and regenerate with `tool/corpus/extract_real.py`. RepCount-A is released for academic research use with no formal open licence and the footage is YouTube-sourced. Only derived landmark coordinates were ever written, never video or frames, and nothing from it ships in the APK — but a research-only dataset does not belong in a repo that may go public.
 Reversible: yes, and it needs a licence decision before open-sourcing.
+
+## 2026-11-18 — tracking-v2 — Flat-phone pushups count the elbow, not the face
+Options considered: tune the apparent-face-size thresholds; measure face size with a real face detector (ML Kit Face Detection); count the elbow angle like every other pushup variant; drop the mode.
+Chose: the elbow. Two sets recorded on a CPH2613 — 22 and 23 real reps — counted **zero**. The ratio the mode used (eye separation against its calibration value) spanned 84 to 28,864 across one set and never fell below 100, because ML Kit's eye points come from a whole-body pose model and sit a few pixels apart with a face filling the frame. No threshold fixes a signal that is noise. The same recordings show the elbow opening and closing cleanly once per rep, 22 and 23 times, matching the counts exactly. A face detector would have been a second model, APK size, and still unproven; the elbow is already there and is measured. `ApparentSizeSignalProvider` is deleted in both languages rather than left behind a flag.
+Reversible: yes, but there is no reason to — the recordings are in `test/corpus/device/` and the harness reproduces both results.
+
+## 2026-11-18 — tracking-v2 — Flat-phone down threshold is 125 degrees, not 100
+Options considered: 100 (the side-on figure), 115, 120, 125, 130, 135.
+Chose: 125. With the camera underneath the athlete the forearm is foreshortened, so a full rep measures shallower than it does side-on: the two recorded sets bottom out around 129 and 99 degrees. 125 is the **tightest** value that counts every real rep in both (45/45); 120 misses one in each.
+Reversible: yes. **Known risk:** the synthetic floor negative — a quarter-depth half rep — counts 6 false reps at this threshold. That clip is side-on geometry, which is exactly the view this mode never has, so it is weak evidence about this threshold and was not used to pick it. Settling it needs a recorded set of deliberate half-reps on the phone, which is one 30-second recording.
+
+## 2026-11-18 — tracking-v2 — Recordings are labelled after the alarm is loaded
+Options considered: leave it; look the alarm up before creating the recorder.
+Chose: create the recorder after the lookup. `_mission` falls back to a default `MissionConfig` until `_alarm` is set, so four recorded sessions of pushups were filed as `squat`. The landmark data was unaffected — the engine itself started with the right exercise, which is read after the lookup — but every file was mislabelled and the replay harness scored them as squat negatives.
+Reversible: yes

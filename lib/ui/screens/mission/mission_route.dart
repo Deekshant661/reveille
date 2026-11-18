@@ -110,17 +110,20 @@ class _MissionRouteState extends ConsumerState<MissionRoute> {
     // subscription set up afterwards would be listening.
     _sub = widget.missionChannel.events().listen(_onEvent);
 
-    if (!kReleaseMode) {
-      _recorder = CorpusRecorder(
-        write: widget.recordTo ?? CorpusRoute.writeToDocuments,
-        exercise: _mission.exercise,
-      );
-    }
-
     final alarm = _lookup();
     _alarm = alarm;
 
     final mission = _mission;
+
+    // After the alarm lookup, not before: `_mission` falls back to a default
+    // MissionConfig until `_alarm` is set, so creating the recorder any
+    // earlier filed four sessions of pushups under `squat`.
+    if (!kReleaseMode) {
+      _recorder = CorpusRecorder(
+        write: widget.recordTo ?? CorpusRoute.writeToDocuments,
+        exercise: mission.exercise,
+      );
+    }
     final result = await widget.missionChannel.start(
       exercise: mission.exercise,
       repTarget: mission.repTarget,
