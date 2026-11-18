@@ -42,7 +42,14 @@ class MissionRoute extends ConsumerStatefulWidget {
     this.missionChannel = const MissionChannel(),
     this.alarmChannel = const AlarmChannel(),
     this.practice,
+    this.recordTo,
   });
+
+  /// Where a debug build's landmark recording is written. Injected for the
+  /// same reason `CorpusRoute` injects it: the real one needs path_provider
+  /// and a filesystem, so a test could not otherwise prove a recording is
+  /// written at all.
+  final Future<void> Function(String filename, String contents)? recordTo;
 
   final int alarmId;
 
@@ -105,7 +112,7 @@ class _MissionRouteState extends ConsumerState<MissionRoute> {
 
     if (!kReleaseMode) {
       _recorder = CorpusRecorder(
-        write: CorpusRoute.writeToDocuments,
+        write: widget.recordTo ?? CorpusRoute.writeToDocuments,
         exercise: _mission.exercise,
       );
     }

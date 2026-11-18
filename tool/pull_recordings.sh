@@ -9,12 +9,19 @@
 # a release install. Landmarks only: no frame is ever written.
 set -euo pipefail
 
+# Git Bash rewrites any argument that looks like a Unix path into a Windows
+# one, so `ls /data/data/...` reached the phone as `C:/Program Files/Git/data/
+# data/...` and the script reported "no recordings" while the files were
+# sitting there. These two stop that for the adb calls below.
+export MSYS_NO_PATHCONV=1
+export MSYS2_ARG_CONV_EXCL='*'
+
 DEST="${1:-test/corpus/device}"
 PKG=dev.reveille
 DIR=/data/data/$PKG/app_flutter
 
 mkdir -p "$DEST"
-FILES=$(adb exec-out run-as $PKG ls "$DIR" 2>/dev/null | tr -d '\r' | grep '^corpus-.*\.json$' || true)
+FILES=$(adb exec-out run-as $PKG ls -1 "$DIR" 2>/dev/null | tr -d '\r' | grep '^corpus-.*\.json$' || true)
 
 if [ -z "$FILES" ]; then
   echo "No recordings on the device. Run a mission in a debug build first."
