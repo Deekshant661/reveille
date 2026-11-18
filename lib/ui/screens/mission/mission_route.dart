@@ -145,6 +145,8 @@ class _MissionRouteState extends ConsumerState<MissionRoute> {
     if (!mounted) return;
     setState(() => _event = event);
 
+    _recorder?.eventsSeen++;
+
     if (event.landmarks.isNotEmpty) {
       // groundTruthReps stays 0: nobody can tap a counter mid-pushup. The
       // true count comes from the person afterwards and is written into the

@@ -70,7 +70,22 @@ class CorpusRecorder {
 
   final List<CorpusSample> _samples = <CorpusSample>[];
 
+  /// Every mission event the Dart side received, whether or not it carried
+  /// landmarks worth keeping.
+  ///
+  /// Recorded because two sessions came back with 42 and 8 samples for 75 and
+  /// 100 seconds while the engine's own rep count kept climbing, and the file
+  /// could not say whether the events never arrived or arrived empty. A
+  /// sample count alone cannot tell those apart; this can.
+  int eventsSeen = 0;
+
   int get sampleCount => _samples.length;
+
+  /// Frames refused by [validate]. Part of the file, so a thin recording says
+  /// why it is thin.
+  int get rejectedCount => _rejected;
+
+  int _rejected = 0;
 
   /// How many samples one recording may hold.
   ///
@@ -119,6 +134,7 @@ class CorpusRecorder {
   }) {
     final verdict = validate(landmarks);
     if (verdict case Err<void, CorpusRejection>(:final error)) {
+      _rejected++;
       AppLog.warn('Corpus sample rejected: ${error.name}', name: 'corpus');
       return verdict;
     }
@@ -147,6 +163,8 @@ class CorpusRecorder {
     'exercise': exercise.wireName,
     'startedAt': startedAt.toUtc().toIso8601String(),
     'landmarkCount': Lm.count,
+    'eventsSeen': eventsSeen,
+    'samplesRejected': _rejected,
     'samples': _samples.map((s) => s.toJson()).toList(),
   });
 

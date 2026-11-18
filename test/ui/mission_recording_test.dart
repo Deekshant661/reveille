@@ -174,5 +174,9 @@ void main() {
       hasLength(1),
       reason: 'the frame with no landmarks is not recorded',
     );
+    // ...but it is counted, so a thin recording can say whether the events
+    // never arrived or arrived without landmarks.
+    expect(json['eventsSeen'], 2);
+    expect(json['samplesRejected'], 0);
   });
 }
