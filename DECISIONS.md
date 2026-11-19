@@ -1078,3 +1078,9 @@ Reversible: yes
 Options considered: always overwrite; skip files already present.
 Chose: skip. `exercise` and `truthReps` are set by hand after a pull, because only the person who did the set knows the true count, and a second pull silently threw that work away.
 Reversible: yes
+
+## 2026-11-19 — tracking-v2 — A flat-phone rep no longer survives losing tracking
+Options considered: keep `holdsDownThroughLoss` on the flat-phone profile; remove it.
+Chose: remove it. The flag was right for the mode it was written for — when counting apparent face size, a face a hand's width from the lens cannot be tracked, so losing it at the bottom was what a *good* rep looked like. Counting the elbow, the arms do not vanish at the bottom, and carrying a descent across a blind gap let the engine re-acquire in a different pose and complete a rep nobody did. A recorded session shows it: 1003 events, arms under the confidence floor in over 90% of kept frames, and **18 reps counted**. The athlete described it as "it just counted air" and was right. With the flag removed the same recording counts **0** and reports that it never saw anyone, which is the honest answer.
+Cost: one rep out of 50 across the device corpus (98% from 100%). A false rep stops the alarm for work that was not done, which is the one failure the product must never produce; a missed rep is repeated.
+Reversible: yes

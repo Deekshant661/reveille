@@ -84,14 +84,18 @@ void main() {
     expect(sm.reps, 0);
   });
 
-  test('losing tracking at the bottom does not lose the rep', () {
-    // The athlete is closest to the lens at the bottom and that is where the
-    // pose model is least sure. Discarding the rep there punishes the part
-    // of the movement that was done correctly.
+  test('a rep does not survive losing tracking', () {
+    // It used to. That was right when the mode counted apparent face size:
+    // a face a hand's width from the lens cannot be tracked, so losing it at
+    // the bottom was what a good rep looked like. Counting the elbow, the
+    // arms do not vanish at the bottom — and carrying a descent across a
+    // blind gap let the engine re-acquire in a different pose and count it.
+    // One real session counted 18 reps with the arms invisible in over 90%
+    // of frames; the athlete called it "counting air" and was right.
     feed(100);
-    feed(100, confidence: 0);
+    feed(100, confidence: 0, frames: 20);
     feed(top);
-    expect(sm.reps, 1);
+    expect(sm.reps, 0);
   });
 
   test('losing tracking before reaching depth still counts nothing', () {

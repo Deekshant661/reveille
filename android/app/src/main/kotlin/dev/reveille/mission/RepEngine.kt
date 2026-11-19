@@ -259,7 +259,6 @@ data class ExerciseProfile(
                     JointTriple(Lm.RIGHT_SHOULDER, Lm.RIGHT_ELBOW, Lm.RIGHT_WRIST),
                 ),
                 gatesOnBetterSide = true,
-                holdsDownThroughLoss = true,
             ),
         )
 

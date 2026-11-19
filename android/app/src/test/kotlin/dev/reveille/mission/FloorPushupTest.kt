@@ -69,11 +69,15 @@ class FloorPushupTest {
     }
 
     @Test
-    fun `losing tracking at the bottom does not lose the rep`() {
+    fun `a rep does not survive losing tracking`() {
+        // Right when the mode counted apparent face size — a face a hand's
+        // width from the lens cannot be tracked. Counting the elbow, the arms
+        // do not vanish at the bottom, and carrying a descent across a blind
+        // gap let the engine re-acquire in a different pose and count it.
         calibrate()
         feed(100.0)
-        feed(100.0, confidence = 0.0)
+        feed(100.0, frames = 20, confidence = 0.0)
         feed(top)
-        assertEquals(1, sm.reps)
+        assertEquals(0, sm.reps)
     }
 }

@@ -515,6 +515,5 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
       JointTriple(Lm.rightShoulder, Lm.rightElbow, Lm.rightWrist),
     ],
     gatesOnBetterSide: true,
-    holdsDownThroughLoss: true,
   ),
 };
