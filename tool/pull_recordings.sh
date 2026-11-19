@@ -21,7 +21,21 @@ PKG=dev.reveille
 DIR=/data/data/$PKG/app_flutter
 
 mkdir -p "$DEST"
-FILES=$(adb exec-out run-as $PKG ls -1 "$DIR" 2>/dev/null | tr -d '\r' | grep '^corpus-.*\.json$' || true)
+# adb's stderr is NOT swallowed. Hiding it once turned "more than one
+# device/emulator" into "No recordings on the device", which reads like the
+# recordings were lost when they were sitting there untouched.
+LISTING=$(adb exec-out run-as $PKG ls -1 "$DIR" 2>&1 | tr -d '\r')
+
+if printf '%s' "$LISTING" | grep -qiE '^(error|adb:|ls:|run-as:)'; then
+  echo "adb could not read the app directory:"
+  printf '%s\n' "$LISTING"
+  echo
+  echo "Two entries for one phone? Run: adb devices"
+  echo "then drop the ip one:        adb disconnect <ip:port>"
+  exit 1
+fi
+
+FILES=$(printf '%s\n' "$LISTING" | grep '^corpus-.*[.]json$' || true)
 
 if [ -z "$FILES" ]; then
   echo "No recordings on the device. Run a mission in a debug build first."
