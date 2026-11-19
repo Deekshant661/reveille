@@ -93,6 +93,21 @@ class CorpusRecorder {
   /// cap exists so a screen left open overnight cannot fill the disk.
   static const int maxSamples = 9000;
 
+  /// How far outside the frame a landmark may sit and still be recorded.
+  ///
+  /// ML Kit estimates joints it cannot see, and reports them in image
+  /// coordinates that can fall outside the image — so normalising gives
+  /// values a little below 0 or above 1. The first range check was a strict
+  /// 0..1 and threw the **whole frame** away for one such joint: a recorded
+  /// probe lost 97 of 498 events that way, about one frame in five, and the
+  /// sessions where a limb hangs off the edge lose far more than that.
+  ///
+  /// Half a frame of slack either way keeps the guard that matters. The point
+  /// of this check is that no encoding of an image can masquerade as 99
+  /// finite numbers in a tight bounded range, and -0.5..1.5 is still that.
+  static const double _lowestCoordinate = -0.5;
+  static const double _highestCoordinate = 1.5;
+
   /// Expected flattened length: 33 landmarks × (x, y, confidence).
   static const int expectedLength = Lm.count * 3;
 
@@ -117,7 +132,7 @@ class CorpusRecorder {
       if (d.isNaN || d.isInfinite) {
         return const Err<void, CorpusRejection>(CorpusRejection.notLandmarks);
       }
-      if (d < 0 || d > 1) {
+      if (d < _lowestCoordinate || d > _highestCoordinate) {
         return const Err<void, CorpusRejection>(CorpusRejection.outOfRange);
       }
     }

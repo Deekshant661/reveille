@@ -1063,3 +1063,18 @@ Reversible: yes. **Known risk:** the synthetic floor negative — a quarter-dept
 Options considered: leave it; look the alarm up before creating the recorder.
 Chose: create the recorder after the lookup. `_mission` falls back to a default `MissionConfig` until `_alarm` is set, so four recorded sessions of pushups were filed as `squat`. The landmark data was unaffected — the engine itself started with the right exercise, which is read after the lookup — but every file was mislabelled and the replay harness scored them as squat negatives.
 Reversible: yes
+
+## 2026-11-19 — tracking-v2 — 125 degrees confirmed against deliberate shallow reps
+Options considered: tighten below 125 so three-quarter reps stop counting; leave it.
+Chose: leave it at 125, now with evidence from both directions. A recorded probe mixed deliberate cheating with real reps. Per-rep deepest elbow angle, and whether it counted: 55, 58, 92, 93 and 111 counted; 130, 143, 144, 144, 146, 150, 152, 155, 155, 155, 155, 156, 156, 158 did not. The boundary the engine drew sits between 111 and 130, which is exactly where the two populations separate. Tightening further would start refusing real reps: the first office set contains genuine reps bottoming at 102, 107, 110 and 123.
+Reversible: yes. The open question that remains is not the threshold but whether a 111-degree rep *should* count; that is a product call, not a measurement, and the data says the engine is consistent either way.
+
+## 2026-11-19 — tracking-v2 — The corpus validator threw away one frame in five
+Options considered: keep the strict 0..1 range; clamp coordinates into range; widen the range.
+Chose: widen to -0.5..1.5. ML Kit estimates joints it cannot see and reports them in image coordinates that fall outside the image, so normalising gives values slightly below 0 or above 1 — and the strict check discarded the **whole frame** for one such joint. The probe recorded on 2026-11-19 shows it: 498 events seen, 97 rejected, about one in five. Sessions where a limb hangs off the edge lose far more, which is the leading explanation for two incline recordings arriving with 42 and 8 samples for 75 and 100 seconds. Clamping was rejected because it silently invents a position for a joint nobody saw. The guard that matters is unchanged: no encoding of an image can masquerade as 99 finite numbers in a tight bounded range.
+Reversible: yes
+
+## 2026-11-19 — tracking-v2 — Pulling recordings never overwrites a local file
+Options considered: always overwrite; skip files already present.
+Chose: skip. `exercise` and `truthReps` are set by hand after a pull, because only the person who did the set knows the true count, and a second pull silently threw that work away.
+Reversible: yes

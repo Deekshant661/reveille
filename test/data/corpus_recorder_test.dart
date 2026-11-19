@@ -101,6 +101,18 @@ void main() {
       );
     });
 
+    test('a joint just outside the frame is kept, not dropped', () {
+      // ML Kit estimates joints it cannot see and can place them off the
+      // edge. Rejecting the whole frame for one of them lost about a fifth
+      // of a recorded probe, and far more in sessions where a limb hangs off
+      // the side — which are exactly the sessions worth studying.
+      final offEdge = landmarks()
+        ..[0] = -0.08
+        ..[1] = 1.12;
+
+      expect(CorpusRecorder.validate(offEdge).isOk, isTrue);
+    });
+
     test('the wrong number of values', () {
       expect(
         CorpusRecorder.validate(<Object?>[0.1, 0.2, 0.3]).errorOrNull,

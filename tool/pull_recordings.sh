@@ -29,6 +29,12 @@ if [ -z "$FILES" ]; then
 fi
 
 for f in $FILES; do
+  # Never overwrite: `exercise` and `truthReps` are set by hand after a pull
+  # (tool/label_device.py), and re-pulling used to silently throw that away.
+  if [ -e "$DEST/$f" ]; then
+    echo "skipped (already here)  $DEST/$f"
+    continue
+  fi
   adb exec-out run-as $PKG cat "$DIR/$f" > "$DEST/$f"
   echo "$(wc -c < "$DEST/$f") bytes  $DEST/$f"
 done
