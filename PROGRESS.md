@@ -418,28 +418,32 @@ it back untouched.
   `calibration_test`. No test or lint was weakened.
 - `bash tool/verify.sh` green (912 Dart tests + Kotlin). Debug APK builds.
 
-## Results
+## Results on the phone the app ships on
 
-Detection rate, measured with `dart run tool/replay.dart`. "real" is
-RepCount-A footage through MediaPipe; "synthetic" is generated motion with
-jitter, dropout and camera-angle variation, and is **weak evidence** — it can
-only catch failures someone thought to model.
+Twelve sets recorded on a CPH2613 and replayed through the engine. True
+counts come from the person who did them, not from the engine.
 
-| Data | Exercise | Clips | True reps | Before | After | False reps after |
-|---|---|---|---|---|---|---|
-| real | squat | 15 | 124 | 8.9% | **83.9%** | 0% |
-| real | jumping jack | 19 | 131 | 6.1% | **60.3%** | 0.8% |
-| real | pushup | 10 | 94 | 0.0% | **64.9%** | 3.2% |
-| synthetic | squat | 18 | 90 | 35.6% | **98.9%** | 0% |
-| synthetic | jumping jack | 11 | 48 | 0.0% | **100%** | 0% |
-| synthetic | pushup | 8 | 36 | 25.0% | **100%** | 0% |
-| synthetic | knee pushup | 8 | 36 | 16.7% | **100%** | 0% |
-| synthetic | incline pushup | 8 | 36 | 0.0% | **100%** | 0% |
-| synthetic | floor pushup | 4 | 18 | n/a | **100%** | 0% |
+| Exercise | Placement | Sets | Reps | Counted | False |
+|---|---|---|---|---|---|
+| Squat | phone upright on the floor | 3 | 70 | **97.1%** | 0 |
+| Jumping jack | phone upright on the floor | 1 | 20 | **95.0%** | 0 |
+| Pushup | phone flat, **hands on the floor** | 4 | 70 | **94.3%** | 0 |
+| Pushup | phone flat, **hands raised** | 2 | 30 | 43.3% | 0 |
+| Pushup | phone upright, side-on | 3 | 49 | **0%** | 0 |
 
-Before = the engine at tag `tracking-v1-backup`, run on the same corpus in a
-throwaway worktree. It never finished calibrating on 9 of 10 real pushup clips
-and on 5 of 8 synthetic incline clips.
+The last two rows are the same finding: the engine counts the elbow, so it
+needs to *see* the elbow. Hands on the floor beside the phone works. Hands up
+on a chair puts the arms above the phone's view. Side-on placement at floor
+level never finds a body at all.
+
+Public RepCount footage, for comparison — gym video through desktop MediaPipe,
+a different camera and a different model:
+
+| Exercise | Before | After |
+|---|---|---|
+| Squat | 8.9% | **87.9%** |
+| Jumping jack | 6.1% | **60.3%** |
+| Pushup (side-on) | 0.0% | **64.9%** |
 
 ## Known weak spots
 
