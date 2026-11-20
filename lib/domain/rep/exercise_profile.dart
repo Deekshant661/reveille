@@ -335,6 +335,21 @@ const pushupCorroborationSlack = 0.30;
 /// outside this set are shown and not punished.
 const repVoidingHints = <String>{'arms_not_up', 'feet_not_apart'};
 
+/// How quickly the standing baseline follows a *shorter* reading.
+///
+/// It used to rise and never fall, which assumes the athlete's apparent size
+/// never changes. Step back from the camera, or let the phone settle, and the
+/// legs measure shorter for the rest of the set — so `1 - leg/standing` stays
+/// large and the depth signal sticks at 1.0. A recorded session shows exactly
+/// that: standing bolt upright at a 174 degree knee still read depth 1.00, so
+/// the engine never saw a return to the top and counted 1 rep out of 20.
+///
+/// Ten times slower than the rise, which is the asymmetry that matters: the
+/// top of a squat is brief and the bottom is briefer, so a baseline that
+/// falls this slowly cannot be dragged down by the squat itself — 26 frames
+/// at the bottom move it under 2%.
+const baselineDecay = 0.005;
+
 /// How quickly a resting baseline follows the athlete when they stand taller
 /// or press higher than it, per frame. Slow on purpose: jumping straight to
 /// each new extreme lets noise ratchet the baseline away from the truth.

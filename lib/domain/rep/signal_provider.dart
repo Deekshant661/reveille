@@ -83,9 +83,11 @@ class SingleAngleSignalProvider implements SignalProvider {
 
   double? _lastAngle;
 
-  /// Hip-to-ankle height when standing, as a fraction of the frame. Drifts
-  /// up towards taller readings, so calibrating with soft knees corrects
-  /// itself once the athlete stands up straight.
+  /// Hip-to-ankle height when standing, as a fraction of the frame.
+  ///
+  /// Follows taller readings quickly, so calibrating with soft knees corrects
+  /// itself, and shorter ones slowly, so moving away from the camera does not
+  /// leave the athlete reading as permanently squatting.
   double? _standingLeg;
 
   @override
@@ -174,6 +176,10 @@ class SingleAngleSignalProvider implements SignalProvider {
       standing = leg;
     } else if (leg > standing) {
       standing += baselineFollow * (leg - standing);
+    } else {
+      // Falls too, or an athlete who moves further from the camera reads as
+      // permanently squatting and never returns to the top.
+      standing += baselineDecay * (leg - standing);
     }
     _standingLeg = standing;
     if (standing < 1e-4) return null;

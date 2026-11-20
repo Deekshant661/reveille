@@ -45,7 +45,11 @@ class SingleAngleSignalProvider(
 ) : SignalProvider {
     private var lastAngle: Double? = null
 
-    /** Hip-to-ankle height when standing; drifts up towards taller readings. */
+    /**
+     * Hip-to-ankle height when standing. Follows taller readings quickly and
+     * shorter ones slowly, so moving away from the camera does not leave the
+     * athlete reading as permanently squatting.
+     */
     private var standingLeg: Double? = null
 
     override val lastPrimaryAngle: Double? get() = lastAngle
@@ -123,6 +127,10 @@ class SingleAngleSignalProvider(
             standing = leg
         } else if (leg > standing) {
             standing += ExerciseProfile.BASELINE_FOLLOW * (leg - standing)
+        } else {
+            // Falls too, or an athlete who moves further from the camera
+            // reads as permanently squatting and never returns to the top.
+            standing += ExerciseProfile.BASELINE_DECAY * (leg - standing)
         }
         standingLeg = standing
         if (standing < 1e-4) return null

@@ -114,6 +114,19 @@ data class ExerciseProfile(
         const val PUSHUP_CORROBORATION_SLACK = 0.30
         const val BASELINE_FOLLOW = 0.05
 
+        /**
+         * How quickly the standing baseline follows a SHORTER reading.
+         *
+         * It used to rise and never fall, which assumes the athlete's
+         * apparent size never changes. Step back from the camera and the legs
+         * measure shorter for the rest of the set, so `1 - leg/standing`
+         * stays large and depth sticks at 1.0: a recorded session read depth
+         * 1.00 while standing upright at a 174 degree knee, and counted 1 rep
+         * out of 20. Ten times slower than the rise, so the squat itself
+         * cannot drag it down.
+         */
+        const val BASELINE_DECAY = 0.005
+
         // Cycle detection (RepCycle.kt), on the 0..1 depth scale.
         const val CYCLE_ENTER_PROMINENCE = 0.45
         const val CYCLE_MIN_PEAK_DEPTH = 0.85
