@@ -10,7 +10,7 @@ import '../theme/spacing.dart';
 /// by.
 ///
 /// Earned marks are drawn in `chalk`; the remaining target is pre-drawn in
-/// `sodiumDim` at 20% so the user can see how far they have to go rather than
+/// `dawnDim` at 20% so the user can see how far they have to go rather than
 /// counting in their head at 5am.
 ///
 /// Each stroke carries a small random jitter in its endpoints and width, so
@@ -109,7 +109,7 @@ class _TallyState extends State<Tally> with SingleTickerProviderStateMixin {
           strokeProgress: _stroke.value,
           previousCompleted: _drawnCount,
           earned: colors.chalk,
-          pending: colors.sodiumDim,
+          pending: colors.dawnDim,
           celebrate: colors.moss,
           flash: _isComplete ? _flash.value : 0,
         ),

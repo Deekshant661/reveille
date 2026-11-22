@@ -77,7 +77,7 @@ void main() {
       final textTokens = <String, Color>{
         'chalk': c.chalk,
         'chalkMute': c.chalkMute,
-        'sodium': c.sodium,
+        'dawn': c.dawn,
         'moss': c.moss,
         'rust': c.rust,
       };
@@ -97,9 +97,9 @@ void main() {
       expect(failures, isEmpty, reason: failures.join('\n'));
     });
 
-    test('ink text on the sodium fill clears 4.5:1', () {
-      // SodiumButton is ink-on-sodium, the inverse of everything else.
-      expect(contrast(c.ink, c.sodium), greaterThanOrEqualTo(4.5));
+    test('ink text on the dawn fill clears 4.5:1', () {
+      // SodiumButton is ink-on-dawn, the inverse of everything else.
+      expect(contrast(c.ink, c.dawn), greaterThanOrEqualTo(4.5));
     });
 
     test('the contrast function itself is calibrated', () {

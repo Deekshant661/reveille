@@ -11,7 +11,7 @@ import '../../widgets/utility_label.dart';
 
 /// Shown while the engine is calibrating, over the camera preview.
 ///
-/// The silhouette **fills** with sodium as alignment holds, rather than
+/// The silhouette **fills** with dawn as alignment holds, rather than
 /// flipping between pass and fail. Continuous feedback is what tells a user
 /// whether the small adjustment they just made helped, and for pushups it is
 /// the only feedback available — you cannot tap a screen from a plank, so
@@ -73,11 +73,7 @@ class CalibrationView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        UtilityLabel(
-          _heading,
-          color: colors.sodium,
-          textAlign: TextAlign.center,
-        ),
+        UtilityLabel(_heading, color: colors.dawn, textAlign: TextAlign.center),
         const Gap.s5(),
         Expanded(
           child: Center(
@@ -87,8 +83,8 @@ class CalibrationView extends StatelessWidget {
                 painter: SilhouettePainter(
                   prone: _isProne,
                   fill: holdProgress,
-                  outline: colors.sodium,
-                  filled: colors.sodium,
+                  outline: colors.dawn,
+                  filled: colors.dawn,
                   complete: colors.moss,
                 ),
                 size: Size.infinite,
@@ -102,7 +98,7 @@ class CalibrationView extends StatelessWidget {
         Text(
           guidance,
           textAlign: TextAlign.center,
-          style: ReveilleType.body.copyWith(color: colors.sodium),
+          style: ReveilleType.body.copyWith(color: colors.dawn),
         ),
       ],
     );

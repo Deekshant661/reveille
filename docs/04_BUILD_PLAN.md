@@ -110,7 +110,7 @@ calls and DB operations return this rather than throwing.
 Implement `lib/ui/theme/` exactly per `docs/03_DESIGN_SYSTEM.md`: `colors.dart`,
 `typography.dart`, `spacing.dart`, `motion.dart`, `theme.dart`. Dark only — no
 light theme. Expose via a `ThemeExtension` so widgets read tokens from context.
-**Verify:** a widget test asserting `ReveilleColors.of(context).sodium` resolves,
+**Verify:** a widget test asserting `ReveilleColors.of(context).dawn` resolves,
 and a test asserting every named token in the spec table exists.
 
 ### P0-9 · Token lint
@@ -217,7 +217,7 @@ re-register call.
 
 ### P1-10 · Alarm list screen
 Per the wireframe. Next-alarm hero stating a duration (`in 7h 12m`), hairline
-divider, alarm rows with time / repeat / mission summary / toggle, sodium pill
+divider, alarm rows with time / repeat / mission summary / toggle, dawn pill
 add button. Empty state copy from the spec.
 **Verify:** widget tests for empty state, single alarm, next-alarm duration
 formatting, and toggle behaviour.
@@ -345,7 +345,7 @@ fixture.
 ### P2-8 · The tally painter
 `ui/widgets/tally.dart` — the signature element. `CustomPainter` drawing five-bar
 gates with seeded per-session jitter, stroke-on animation over `tallyStroke`,
-earned marks in `chalk`, remaining pre-drawn in `sodiumDim` at 20%, the final
+earned marks in `chalk`, remaining pre-drawn in `dawnDim` at 20%, the final
 diagonal sweep plus a single `moss` flash on completion. Respects
 `disableAnimations`.
 **Verify:** widget tests for 0, 1, 4, 5, 6, 20 reps; a golden test for the
@@ -353,8 +353,8 @@ completed state; a test that the seed produces identical output across rebuilds.
 
 ### P2-9 · Mission screen
 Per the wireframe: full-bleed native preview, `counterHero` remaining count,
-`TO GO` label, tally in the lower third, form hint in sodium, hold-to-abort.
-Skeleton overlay drawing landmarks in sodium at 60%, greying limbs whose landmarks
+`TO GO` label, tally in the lower third, form hint in dawn, hold-to-abort.
+Skeleton overlay drawing landmarks in dawn at 60%, greying limbs whose landmarks
 fall below the confidence floor so the user can see they're out of frame.
 **Verify:** widget tests with a faked event stream: count updates, hint display,
 abort flow, completion transition.

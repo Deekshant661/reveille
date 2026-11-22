@@ -185,7 +185,7 @@ class _PhaseNotice extends StatelessWidget {
       TestAlarmPhase.idle => const SizedBox.shrink(),
       TestAlarmPhase.waiting => UtilityLabel(
         OnboardingStrings.testAlarmWaiting,
-        color: colors.sodium,
+        color: colors.dawn,
       ),
       TestAlarmPhase.passed => Text(
         OnboardingStrings.testAlarmPassed,

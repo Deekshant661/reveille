@@ -142,12 +142,18 @@ void main() {
       expect(find.text('No alarm set'), findsOneWidget);
     });
 
-    testWidgets('renders the hero time in sodium', (tester) async {
+    testWidgets('renders the hero time in chalk, not the accent', (
+      tester,
+    ) async {
+      // The accent marks what to act on. At 104sp the clock is the biggest
+      // block of colour in the app, and painting it with the accent made the
+      // accent mean "large" instead — while throwing a lot of bright pixels
+      // at someone glancing at the time in a dark room.
       await harness.repository.add(daily);
       await pumpList(tester);
 
       final hero = tester.widgetList<Text>(find.text('06:30')).first;
-      expect(hero.style!.color, ReveilleColors.sodiumValue);
+      expect(hero.style!.color, ReveilleColors.chalkValue);
     });
   });
 

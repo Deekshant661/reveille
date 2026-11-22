@@ -48,7 +48,7 @@ class RingScreen extends StatefulWidget {
 
 class _RingScreenState extends State<RingScreen>
     with SingleTickerProviderStateMixin {
-  /// The sodium sweep — the only ambient motion in the app.
+  /// The dawn sweep — the only ambient motion in the app.
   late final AnimationController _sweep = AnimationController(
     vsync: this,
     duration: Motion.slow * 6,
@@ -103,7 +103,7 @@ class _RingScreenState extends State<RingScreen>
                   const Gap.s1(),
                   const UtilityLabel(
                     RingStrings.timeToMove,
-                    color: ReveilleColors.sodiumValue,
+                    color: ReveilleColors.dawnValue,
                   ),
                   const Spacer(),
                   _Target(
@@ -196,7 +196,7 @@ class _Target extends StatelessWidget {
             child: Text(
               '$repTarget',
               maxLines: 1,
-              style: ReveilleType.counterHero.copyWith(color: colors.sodium),
+              style: ReveilleType.counterHero.copyWith(color: colors.dawn),
             ),
           ),
           Text(

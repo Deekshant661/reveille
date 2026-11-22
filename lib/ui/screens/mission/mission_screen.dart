@@ -130,7 +130,7 @@ class MissionScreen extends StatelessWidget {
                               hint,
                               textAlign: TextAlign.center,
                               style: ReveilleType.body.copyWith(
-                                color: colors.sodium,
+                                color: colors.dawn,
                               ),
                             ),
                     ),
@@ -186,7 +186,7 @@ class _Counter extends StatelessWidget {
           // Announced as a count rather than read as a bare numeral, so a
           // screen-reader user gets the same information as a sighted one.
           semanticsLabel: MissionStrings.remainingSemantics(remaining),
-          style: ReveilleType.counterHero.copyWith(color: colors.sodium),
+          style: ReveilleType.counterHero.copyWith(color: colors.dawn),
         ),
         const UtilityLabel(MissionStrings.toGo, textAlign: TextAlign.center),
       ],

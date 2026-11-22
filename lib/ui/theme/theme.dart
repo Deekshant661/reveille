@@ -19,9 +19,9 @@ ThemeData buildReveilleTheme() {
     scaffoldBackgroundColor: palette.ink,
     canvasColor: palette.ink,
     colorScheme: const ColorScheme.dark(
-      primary: ReveilleColors.sodiumValue,
+      primary: ReveilleColors.dawnValue,
       onPrimary: ReveilleColors.inkValue,
-      secondary: ReveilleColors.sodiumValue,
+      secondary: ReveilleColors.dawnValue,
       onSecondary: ReveilleColors.inkValue,
       surface: ReveilleColors.slateValue,
       onSurface: ReveilleColors.chalkValue,

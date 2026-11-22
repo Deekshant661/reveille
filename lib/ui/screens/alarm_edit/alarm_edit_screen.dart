@@ -10,7 +10,7 @@ import '../../theme/typography.dart';
 import '../../widgets/alarm_card.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/hairline.dart';
-import '../../widgets/time_wheel.dart';
+import '../../widgets/time_input.dart';
 import '../../widgets/utility_label.dart';
 
 /// Create or edit one alarm.
@@ -80,7 +80,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
 
                   const UtilityLabel(AlarmEditStrings.timeLabel),
                   const Gap.s2(),
-                  TimeWheel(
+                  TimeInput(
                     hour: _draft.hour,
                     minute: _draft.minute,
                     onChanged: (h, m) =>
@@ -102,6 +102,12 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
 
                   const UtilityLabel(AlarmEditStrings.exerciseLabel),
                   const Gap.s2(),
+                  // Above the chips, not below them. Below, it sat under the
+                  // fold behind the Save button, so the one line explaining
+                  // where the phone goes was invisible at the moment of
+                  // choosing.
+                  _PlacementHint(exercise: _draft.mission.exercise),
+                  const Gap.s3(),
                   _ExercisePicker(
                     selected: _draft.mission.exercise,
                     onChanged: (e) => _update(
@@ -110,8 +116,6 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                       ),
                     ),
                   ),
-                  const Gap.s3(),
-                  _PlacementHint(exercise: _draft.mission.exercise),
                   const Gap.s5(),
 
                   const UtilityLabel(AlarmEditStrings.repTargetLabel),
@@ -269,7 +273,7 @@ class _DayChip extends StatelessWidget {
           child: Center(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: selected ? colors.sodium : colors.slate,
+                color: selected ? colors.dawn : colors.slate,
                 shape: BoxShape.circle,
               ),
               child: SizedBox(
@@ -315,7 +319,7 @@ class _PlacementHint extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Icon(Icons.place_outlined, size: Sizes.hintIcon, color: colors.sodium),
+        Icon(Icons.place_outlined, size: Sizes.hintIcon, color: colors.dawn),
         const SizedBox(width: Space.s2),
         Expanded(
           child: Text(
@@ -353,7 +357,7 @@ class _ExercisePicker extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: Sizes.minTarget),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: type == selected ? colors.sodium : colors.slate,
+                    color: type == selected ? colors.dawn : colors.slate,
                     borderRadius: BorderRadius.circular(Radii.pill),
                   ),
                   child: Padding(
@@ -492,10 +496,7 @@ class _StepButton extends StatelessWidget {
           width: Sizes.minTarget,
           height: Sizes.minTarget,
           child: Center(
-            child: Icon(
-              icon,
-              color: enabled ? colors.sodium : colors.sodiumDim,
-            ),
+            child: Icon(icon, color: enabled ? colors.dawn : colors.dawnDim),
           ),
         ),
       ),

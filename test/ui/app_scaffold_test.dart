@@ -78,7 +78,7 @@ void main() {
 
     expect(theme.brightness, Brightness.dark);
     expect(theme.extension<ReveilleColors>(), isNotNull);
-    expect(ReveilleColors.of(context).sodium, ReveilleColors.sodiumValue);
+    expect(ReveilleColors.of(context).dawn, ReveilleColors.dawnValue);
   });
 
   group('the native ring route', () {

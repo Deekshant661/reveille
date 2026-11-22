@@ -56,10 +56,10 @@ class _SodiumButtonState extends State<SodiumButton> {
     final radius = BorderRadius.circular(widget.pill ? Radii.pill : Radii.md);
 
     final background = !_enabled
-        ? colors.sodiumDim
+        ? colors.dawnDim
         : _pressed
-        ? colors.sodiumDim
-        : colors.sodium;
+        ? colors.dawnDim
+        : colors.dawn;
 
     return Semantics(
       button: true,

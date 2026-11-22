@@ -9,7 +9,7 @@
   cannot drift.
 -->
 <resources>
-    <color name="reveille_ink">#FF0B1120</color>
-    <color name="reveille_sodium">#FFFF9130</color>
-    <color name="reveille_chalk">#FFEFE9DC</color>
+    <color name="reveille_ink">#FF08182A</color>
+    <color name="reveille_dawn">#FFF6CB7E</color>
+    <color name="reveille_chalk">#FFEDE9E1</color>
 </resources>

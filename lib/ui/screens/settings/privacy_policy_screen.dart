@@ -57,7 +57,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             for (final (heading, body) in PrivacyStrings.sections) ...<Widget>[
               const Hairline(),
               const Gap.s4(),
-              UtilityLabel(heading, color: colors.sodium),
+              UtilityLabel(heading, color: colors.dawn),
               const Gap.s3(),
               Text(
                 body,

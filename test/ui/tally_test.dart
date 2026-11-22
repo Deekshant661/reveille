@@ -39,7 +39,7 @@ void main() {
       seed: seed,
       flash: flash,
       earned: ReveilleColors.chalkValue,
-      pending: ReveilleColors.sodiumDimValue,
+      pending: ReveilleColors.dawnDimValue,
       celebrate: ReveilleColors.mossValue,
     ).paint(canvas, size);
 
@@ -108,7 +108,7 @@ void main() {
         target: 20,
         seed: seed,
         earned: ReveilleColors.chalkValue,
-        pending: ReveilleColors.sodiumDimValue,
+        pending: ReveilleColors.dawnDimValue,
         celebrate: ReveilleColors.mossValue,
       ).paint(canvas, size);
       return canvas.lines;
@@ -151,7 +151,7 @@ void main() {
         target: 20,
         seed: 9,
         earned: ReveilleColors.chalkValue,
-        pending: ReveilleColors.sodiumDimValue,
+        pending: ReveilleColors.dawnDimValue,
         celebrate: ReveilleColors.mossValue,
       ).paint(canvasEarly, size);
 
@@ -160,7 +160,7 @@ void main() {
         target: 20,
         seed: 9,
         earned: ReveilleColors.chalkValue,
-        pending: ReveilleColors.sodiumDimValue,
+        pending: ReveilleColors.dawnDimValue,
         celebrate: ReveilleColors.mossValue,
       ).paint(canvasLate, size);
 
@@ -176,7 +176,7 @@ void main() {
         target: 10,
         seed: 3,
         earned: ReveilleColors.chalkValue,
-        pending: ReveilleColors.sodiumDimValue,
+        pending: ReveilleColors.dawnDimValue,
         celebrate: ReveilleColors.mossValue,
       ).paint(canvas, size);
 
@@ -200,7 +200,7 @@ void main() {
         seed: 3,
         flash: 1,
         earned: ReveilleColors.chalkValue,
-        pending: ReveilleColors.sodiumDimValue,
+        pending: ReveilleColors.dawnDimValue,
         celebrate: ReveilleColors.mossValue,
       ).paint(canvas, size);
 
@@ -219,7 +219,7 @@ void main() {
           seed: seed,
           flash: flash,
           earned: ReveilleColors.chalkValue,
-          pending: ReveilleColors.sodiumDimValue,
+          pending: ReveilleColors.dawnDimValue,
           celebrate: ReveilleColors.mossValue,
         );
 

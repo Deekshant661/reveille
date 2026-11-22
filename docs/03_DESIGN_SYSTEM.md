@@ -2,10 +2,32 @@
 
 ## Direction
 
+> **Revised 2026-11-22.** The palette was deep indigo with a saturated sodium
+> orange. Two problems with it. The owner's own read: it looked like Strava.
+> And saturated orange on near-black is one of the commonest defaults in
+> generated dark UI — a palette arrived at by habit rather than by choice.
+>
+> The idea underneath was sound, but pointed the wrong way. A sodium
+> streetlamp is the light of the night that is **still going**; this app
+> exists to end the night. So the same moment is read differently: the **blue
+> hour**, the period before sunrise when the sky is deeply saturated blue and
+> the first light is pale. The ground became a colour rather than a dark
+> neutral, and the accent became pale dawn gold — warm against a cold ground,
+> but far less saturated than any sports brand's orange.
+>
+> The accent also stopped being decoration. At 104sp the home clock is the
+> largest block of colour in the app, and filling it with the accent taught
+> the eye that the accent means "large" rather than "act on this" — while
+> throwing a lot of bright pixels at someone checking the time in a dark room.
+> The clock is chalk now. **The accent is spent only on controls and live
+> state: buttons, toggles, the rep count.** The token was renamed `sodium` →
+> `dawn`, because a name that describes a lamp the palette no longer contains
+> is a name that misleads whoever reads it next.
+
 The app lives in one specific moment: the dark before dawn, seen from inside a
 room lit only by a streetlamp through the curtains. Everything derives from that.
 Deep desaturated indigo, not black — black is a UI default, pre-dawn indigo is a
-place. The single accent is sodium-vapour amber, the colour of a streetlight,
+place. The single accent is dawn-vapour amber, the colour of a streetlight,
 which is the only warm thing awake at that hour.
 
 The counting vocabulary comes from chalk: tally marks on a wall, five-bar gates.
@@ -24,18 +46,18 @@ values anywhere in the codebase.
 
 | Token | Hex | Use |
 |---|---|---|
-| `ink` | `#0B1120` | App background. The pre-dawn sky. |
-| `slate` | `#172033` | Cards, raised surfaces, list rows |
-| `slateHi` | `#212C42` | Pressed/hover state of slate surfaces |
-| `bruise` | `#3D3159` | Gradient mid-stop, decorative depth only |
-| `sodium` | `#FF9130` | THE accent. Primary actions, active states, rep count |
-| `sodiumDim` | `#8A5220` | Disabled/pending accent, tally marks not yet earned |
-| `chalk` | `#EFE9DC` | Primary text, tally marks |
-| `chalkMute` | `#8D93A1` | Secondary text, labels, inactive |
-| `moss` | `#5FA987` | Success only. Mission complete. Never decorative. |
-| `rust` | `#D17D6A` | Destructive: delete alarm, abort mission. Lightened from `#C4573F` in P1-16 — the original failed the 4.5:1 floor on all three surfaces. |
+| `ink` | `#08182A` | App background. The pre-dawn sky. |
+| `slate` | `#11283E` | Cards, raised surfaces, list rows |
+| `slateHi` | `#1A3650` | Pressed/hover state of slate surfaces |
+| `bruise` | `#2B3A63` | Gradient mid-stop, decorative depth only |
+| `dawn` | `#F6CB7E` | THE accent. Primary actions, active states, rep count |
+| `dawnDim` | `#8A6B3A` | Disabled/pending accent, tally marks not yet earned |
+| `chalk` | `#EDE9E1` | Primary text, tally marks |
+| `chalkMute` | `#93A2B4` | Secondary text, labels, inactive |
+| `moss` | `#6FBF9B` | Success only. Mission complete. Never decorative. |
+| `rust` | `#E08C7A` | Destructive: delete alarm, abort mission. Lightened from `#C4573F` in P1-16 — the original failed the 4.5:1 floor on all three surfaces. |
 
-Amber-on-indigo carries every screen. Do not introduce a second accent hue. If
+Gold-on-blue carries every screen. Do not introduce a second accent hue. If
 something needs emphasis and amber is taken, use weight or scale instead.
 
 There is **no light theme.** This is an app you use in the dark, and a light mode
@@ -88,7 +110,7 @@ Motion in `lib/ui/theme/motion.dart`:
 
 Every animation must check `MediaQuery.disableAnimations` and degrade to instant.
 Motion is spent in exactly two places: the tally stroke, and the ring screen's
-sodium sweep. Everywhere else, transitions are quiet.
+dawn sweep. Everywhere else, transitions are quiet.
 
 ## The signature element: the tally
 
@@ -97,7 +119,7 @@ flourishes.
 
 Reps are drawn as chalk tally marks in five-bar gates — four verticals and a
 diagonal strike through. Earned marks are `chalk`; the remaining target is
-pre-drawn in `sodiumDim` at 20% opacity so the user sees how far they have to go.
+pre-drawn in `dawnDim` at 20% opacity so the user sees how far they have to go.
 
 Each mark is a hand-drawn stroke: a `CustomPainter` with a slight random jitter
 in start/end points and a subtly variable stroke width, seeded per-session so it
@@ -125,7 +147,7 @@ that's what the user actually wants to know at 11pm.
 │ REVEILLE            [ ⚙ ]    │  utility label, settings
 │                              │
 │  NEXT ALARM                  │  label
-│  06:30                       │  clockHero, sodium
+│  06:30                       │  clockHero, dawn
 │  in 7h 12m · 20 squats       │  bodySm, chalkMute
 │                              │
 │  ─────────────────────────   │  hairline, slateHi
@@ -139,13 +161,13 @@ that's what the user actually wants to know at 11pm.
 │  └────────────────────────┘  │
 │                              │
 │              ┌────────────┐  │
-│              │ + Add alarm│  │  sodium pill, rPill
+│              │ + Add alarm│  │  dawn pill, rPill
 └──────────────└────────────┘──┘
 ```
 
 ### Ring screen
 
-Nothing but time and one action. No snooze, because there isn't one. The sodium
+Nothing but time and one action. No snooze, because there isn't one. The dawn
 sweep is a slow gradient wash moving behind the time, `slow` duration on repeat —
 the only ambient motion in the app.
 
@@ -154,14 +176,14 @@ the only ambient motion in the app.
 │                              │
 │                              │
 │  06:30                       │  clockHero, chalk
-│  TIME TO MOVE                │  label, sodium
+│  TIME TO MOVE                │  label, dawn
 │                              │
 │  ┌────────────────────────┐  │
 │  │  ▌▌▌▌ 20 SQUATS        │  │  the pre-drawn tally, dim
 │  └────────────────────────┘  │
 │                              │
 │  ┌────────────────────────┐  │
-│  │     Start squats       │  │  sodium, full width, 64h
+│  │     Start squats       │  │  dawn, full width, 64h
 │  └────────────────────────┘  │
 │  hold 10s to skip            │  bodySm chalkMute, low
 └──────────────────────────────┘
@@ -177,18 +199,18 @@ it must be readable from three metres away, mid-squat, without glasses.
 ┌──────────────────────────────┐
 │ [camera preview, full bleed] │
 │                              │
-│              12              │  counterHero, sodium, centred
+│              12              │  counterHero, dawn, centred
 │           TO GO              │  label, chalk
 │                              │
 │  ▌▌▌▌̸ ▌▌▌                    │  tally, bottom third
 │                              │
-│  Go lower                    │  body, sodium — form hint
+│  Go lower                    │  body, dawn — form hint
 │                              │
 │  hold to abort               │  bodySm chalkMute
 └──────────────────────────────┘
 ```
 
-Skeleton overlay draws in `sodium` at 60% opacity, 3px joints, 2px bones. The
+Skeleton overlay draws in `dawn` at 60% opacity, 3px joints, 2px bones. The
 tracked-and-valid state is amber; when a required landmark drops below the
 confidence floor, that limb greys to `chalkMute` so the user can *see* that
 they're out of frame rather than being told in words. For pushups, the limbs on
@@ -207,9 +229,9 @@ Shown during calibration, before counting starts:
 ┌──────────────────────────────┐
 │ [dim camera preview]         │
 │                              │
-│  GET IN POSITION             │  label, sodium
+│  GET IN POSITION             │  label, dawn
 │                              │
-│      ╭──────────────╮        │  prone silhouette in sodium
+│      ╭──────────────╮        │  prone silhouette in dawn
 │      │   ⌐≡≡≡≡≡≡    │        │  at 30% opacity, filling
 │      ╰──────────────╯        │  when the body aligns
 │                              │
@@ -223,11 +245,11 @@ Shown during calibration, before counting starts:
 │  │  shoe works.           │  │  props, because "prop it up"
 │  └────────────────────────┘  │  is useless advice at 5am
 │                              │
-│  Prop your phone higher      │  live guidance, sodium
+│  Prop your phone higher      │  live guidance, dawn
 └──────────────────────────────┘
 ```
 
-The silhouette fills with `sodium` proportionally as alignment improves, so the
+The silhouette fills with `dawn` proportionally as alignment improves, so the
 user gets continuous feedback rather than a binary pass/fail. When alignment
 holds, it flashes `moss` once and counting begins. No button — holding position
 *is* the confirmation, because you cannot tap a screen from a plank.
@@ -247,7 +269,7 @@ this is the whole brand — what we don't do with it.
 │  so it knows when to stop    │
 │  ringing.                    │
 │                              │
-│  Nothing is recorded.        │  body, sodium
+│  Nothing is recorded.        │  body, dawn
 │  Nothing leaves your phone.  │
 │  The app has no internet     │
 │  permission at all.          │
@@ -262,7 +284,7 @@ this is the whole brand — what we don't do with it.
 ## Quality floor — non-negotiable
 
 - Every tap target ≥ 48×48dp
-- Visible focus indicators: 2px `sodium` ring, 2px offset
+- Visible focus indicators: 2px `dawn` ring, 2px offset
 - Text contrast ≥ 4.5:1 against its background. Verify `chalkMute` on `slate`
   passes; if it doesn't, lighten `chalkMute`, don't lower the bar.
 - `disableAnimations` respected everywhere

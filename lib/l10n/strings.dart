@@ -68,6 +68,14 @@ abstract final class AlarmListStrings {
 
 /// Alarm create/edit.
 abstract final class AlarmEditStrings {
+  /// Swapping between the wheel and the keypad. Each says what you get, not
+  /// what mode you are leaving.
+  static const String pickByTyping = 'Type a time';
+  static const String pickByScrolling = 'Scroll instead';
+  static const String hourField = 'Hour';
+  static const String minuteField = 'Minute';
+  static const String timeSeparator = ':';
+
   static const String newAlarmTitle = 'New alarm';
   static const String editAlarmTitle = 'Edit alarm';
 

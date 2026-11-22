@@ -153,11 +153,11 @@ void main() {
     testWidgets('accepts an accent colour for active labels', (tester) async {
       await pumpInApp(
         tester,
-        const UtilityLabel('time to move', color: ReveilleColors.sodiumValue),
+        const UtilityLabel('time to move', color: ReveilleColors.dawnValue),
       );
 
       final text = tester.widget<Text>(find.text('TIME TO MOVE'));
-      expect(text.style!.color, ReveilleColors.sodiumValue);
+      expect(text.style!.color, ReveilleColors.dawnValue);
     });
   });
 

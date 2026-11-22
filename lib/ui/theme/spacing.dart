@@ -26,6 +26,10 @@ abstract final class Sizes {
   /// the icon reads as part of the sentence rather than a bullet beside it.
   static const double hintIcon = 18;
 
+  /// A typed hour or minute field. Two digits at `display` size, with room
+  /// either side so the caret is not against the glyph.
+  static const double timeFieldWidth = 104;
+
   static const double focusRingWidth = 2;
   static const double focusRingOffset = 2;
 }

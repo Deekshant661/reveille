@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 /// Motion is spent in two places only: the tally stroke and the ring screen's
-/// sodium sweep. Everywhere else, transitions are quiet.
+/// dawn sweep. Everywhere else, transitions are quiet.
 abstract final class Motion {
   static const Duration quick = Duration(milliseconds: 140);
   static const Duration standard = Duration(milliseconds: 260);

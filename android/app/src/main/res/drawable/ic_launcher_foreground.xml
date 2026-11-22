@@ -20,11 +20,11 @@
     <!-- Rising chevron. Stroke-like, drawn as a filled path so it scales
          crisply at every density. -->
     <path
-        android:fillColor="#FFFF9130"
+        android:fillColor="#FFF6CB7E"
         android:pathData="M54,32 L78,58 L69.5,66.5 L54,49.5 L38.5,66.5 L30,58 Z" />
 
     <!-- Baseline: the floor you are getting up off. -->
     <path
-        android:fillColor="#FFEFE9DC"
+        android:fillColor="#FFEDE9E1"
         android:pathData="M32,72 L76,72 L76,79 L32,79 Z" />
 </vector>

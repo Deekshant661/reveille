@@ -9,12 +9,12 @@ is not in the table below, it is a mistake.
 
 | Token | Hex | Where it is used in these assets |
 |---|---|---|
-| `ink` | `#0B1120` | Every background, without exception |
-| `sodium` | `#FF9130` | The one accent. Counters, the icon chevron, one word per caption |
-| `chalk` | `#EFE9DC` | Primary text |
-| `chalkMute` | `#8D93A1` | Secondary text |
-| `moss` | `#5FA987` | Success only — the completed state |
-| `rust` | `#D17D6A` | Warning only — appears in no store asset |
+| `ink` | `#08182A` | Every background, without exception |
+| `dawn` | `#F6CB7E` | The one accent. Counters, the icon chevron, one word per caption |
+| `chalk` | `#EDE9E1` | Primary text |
+| `chalkMute` | `#93A2B4` | Secondary text |
+| `moss` | `#6FBF9B` | Success only — the completed state |
+| `rust` | `#E08C7A` | Warning only — appears in no store asset |
 
 Typeface: **Archivo** for headings and numerals, **IBM Plex Sans** for body,
 **IBM Plex Mono** for utility labels. All three are bundled in `assets/fonts/`
@@ -39,7 +39,7 @@ cannot drift.
 
 ### The icon mark
 
-A `sodium` chevron pointing up, over a `chalk` baseline, on `ink`. It reads as
+A `dawn` chevron pointing up, over a `chalk` baseline, on `ink`. It reads as
 "get up" and it survives being 48px on a cluttered home screen, which is the
 only test a launcher icon has to pass. Art stays inside the centre ~60dp of the
 108dp canvas, so no launcher mask — circle, squircle, teardrop — can clip it.
@@ -61,7 +61,7 @@ of them, so nothing important goes in the outer 15% on any edge.
 - Left 55%: the wordmark **REVEILLE** in Archivo, `chalk`, uppercase, tracked
   +0.04em. Beneath it, in IBM Plex Sans `chalkMute` at roughly a third the
   size: *An alarm you have to earn.*
-- Right 45%: the rep counter mid-mission — a large `sodium` numeral `12` in
+- Right 45%: the rep counter mid-mission — a large `dawn` numeral `12` in
   Archivo at the display weight, with `TO GO` beneath it in IBM Plex Mono
   `chalkMute`, uppercase. This is the actual counter from the mission screen at
   the actual proportions; it should look like a screenshot, not an illustration.
@@ -82,7 +82,7 @@ first move.
 
 Each screenshot gets a caption band: the **top 18%** of the image, flat `ink`,
 with the caption in Archivo `chalk` at roughly 64px, and **exactly one word or
-figure in `sodium`** — the emphasised term, marked in bold below. Body copy in
+figure in `dawn`** — the emphasised term, marked in bold below. Body copy in
 IBM Plex Sans `chalkMute` where a second line is used.
 
 Captions are final copy. Do not paraphrase them when producing the assets.
@@ -102,7 +102,7 @@ state.
 
 **Caption:** 6am. The only way out is **up**.
 
-**Content:** The ring screen over a lock screen, sodium sweep visible, the
+**Content:** The ring screen over a lock screen, dawn sweep visible, the
 single `Start` control. The hold-to-abort control must be visible — it is in
 the product and hiding it from the store would be the kind of small dishonesty
 this listing is built to avoid.
@@ -113,7 +113,7 @@ this listing is built to avoid.
 
 **Second line:** No frame is saved or sent. There is no internet permission.
 
-**Content:** The mission screen mid-set: the large `sodium` remaining count,
+**Content:** The mission screen mid-set: the large `dawn` remaining count,
 the tally, the skeleton overlay on a real person. **Use a person who has
 consented to a store screenshot**, and prefer a wide-ish framing where the
 subject is not identifiable close-up — the app's whole pitch is that it does

@@ -51,7 +51,7 @@ class StatsScreen extends StatelessWidget {
             const Gap.s2(),
             Text(
               StatsStrings.days(streak),
-              style: ReveilleType.display.copyWith(color: colors.sodium),
+              style: ReveilleType.display.copyWith(color: colors.dawn),
             ),
             const Gap.s5(),
 

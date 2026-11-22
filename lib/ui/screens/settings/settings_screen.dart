@@ -164,7 +164,7 @@ class _ExerciseRow extends StatelessWidget {
                     ),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: type == selected ? colors.sodium : colors.slate,
+                        color: type == selected ? colors.dawn : colors.slate,
                         borderRadius: BorderRadius.circular(Radii.pill),
                       ),
                       child: Padding(
@@ -272,7 +272,7 @@ class _StepIcon extends StatelessWidget {
           child: Center(
             child: Icon(
               icon,
-              color: onPressed != null ? colors.sodium : colors.sodiumDim,
+              color: onPressed != null ? colors.dawn : colors.dawnDim,
             ),
           ),
         ),

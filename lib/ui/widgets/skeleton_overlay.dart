@@ -38,7 +38,7 @@ class SkeletonOverlay extends StatelessWidget {
           landmarks: landmarks,
           confidenceFloor: confidenceFloor,
           lockedSide: lockedSide,
-          tracked: colors.sodium,
+          tracked: colors.dawn,
           untracked: colors.chalkMute,
         ),
         size: Size.infinite,
@@ -65,7 +65,7 @@ class SkeletonPainter extends CustomPainter {
   static const double boneWidth = 2;
   static const double jointRadius = 3;
 
-  /// Per the design system: tracked limbs at 60% sodium.
+  /// Per the design system: tracked limbs at 60% dawn.
   static const double trackedOpacity = 0.6;
 
   /// The non-locked side of a pushup.

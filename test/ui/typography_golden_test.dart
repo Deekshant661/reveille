@@ -175,7 +175,7 @@ void main() {
                         fontSize: 128,
                         height: 0.9,
                         letterSpacing: 128 * -0.02,
-                        color: ReveilleColors.sodiumValue,
+                        color: ReveilleColors.dawnValue,
                       ),
                     ),
                   ],

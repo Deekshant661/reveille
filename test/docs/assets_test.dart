@@ -37,11 +37,11 @@ void main() {
   ).readAsStringSync();
 
   group('the Android colour mirrors match the Dart tokens', () {
-    test('ink, sodium and chalk are the same hex on both sides', () {
+    test('ink, dawn and chalk are the same hex on both sides', () {
       // The whole reason this file is allowed to exist.
       final expected = <String, Color>{
         'reveille_ink': ReveilleColors.inkValue,
-        'reveille_sodium': ReveilleColors.sodiumValue,
+        'reveille_dawn': ReveilleColors.dawnValue,
         'reveille_chalk': ReveilleColors.chalkValue,
       };
 
@@ -87,7 +87,7 @@ void main() {
       ).allMatches(foreground).map((m) => m.group(1)!.toUpperCase()).toSet();
 
       final allowed = <String>{
-        _androidHex(ReveilleColors.sodiumValue),
+        _androidHex(ReveilleColors.dawnValue),
         _androidHex(ReveilleColors.chalkValue),
         _androidHex(ReveilleColors.inkValue),
       };
@@ -212,8 +212,8 @@ void main() {
           ReveilleColors.slateValue,
           ReveilleColors.slateHiValue,
           ReveilleColors.bruiseValue,
-          ReveilleColors.sodiumValue,
-          ReveilleColors.sodiumDimValue,
+          ReveilleColors.dawnValue,
+          ReveilleColors.dawnDimValue,
           ReveilleColors.chalkValue,
           ReveilleColors.chalkMuteValue,
           ReveilleColors.mossValue,

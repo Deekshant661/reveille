@@ -17,7 +17,7 @@ class UtilityLabel extends StatelessWidget {
 
   final String text;
 
-  /// Defaults to `chalkMute`. Pass `sodium` for an active or alerting label.
+  /// Defaults to `chalkMute`. Pass `dawn` for an active or alerting label.
   final Color? color;
 
   final TextAlign? textAlign;

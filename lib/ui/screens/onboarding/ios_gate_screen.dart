@@ -45,7 +45,7 @@ class IosGateScreen extends StatelessWidget {
                   children: <Widget>[
                     UtilityLabel(
                       IosGateStrings.title,
-                      color: colors.sodium,
+                      color: colors.dawn,
                       textAlign: TextAlign.center,
                     ),
                     const Gap.s5(),

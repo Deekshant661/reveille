@@ -206,10 +206,7 @@ class _Header extends StatelessWidget {
                   child: SizedBox(
                     width: Sizes.minTarget,
                     height: Sizes.minTarget,
-                    child: Icon(
-                      Icons.play_circle_outline,
-                      color: colors.sodium,
-                    ),
+                    child: Icon(Icons.play_circle_outline, color: colors.dawn),
                   ),
                 ),
               ),
@@ -272,7 +269,12 @@ class _NextAlarmHero extends StatelessWidget {
             style: ReveilleType.displaySm.copyWith(color: colors.chalkMute),
           )
         else ...<Widget>[
-          ClockText(Fmt.alarmTime(upcoming.alarm), color: colors.sodium),
+          // Chalk, not the accent. At 104sp the clock is the largest block
+          // of colour in the app, and filling it with the accent made the
+          // accent mean "big" rather than "act on this" — while throwing a
+          // lot of bright pixels at someone checking the time at 11pm. The
+          // accent is now spent only on controls and live state.
+          ClockText(Fmt.alarmTime(upcoming.alarm), color: colors.chalk),
           const Gap.s2(),
           Text(
             AlarmListStrings.nextAlarmSubtitle(

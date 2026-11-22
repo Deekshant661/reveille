@@ -151,7 +151,7 @@ class _TopLine extends StatelessWidget {
         _Big(
           value: event?.depth == null ? '--' : event!.depth!.toStringAsFixed(2),
           unit: 'depth',
-          color: colors.sodium,
+          color: colors.dawn,
         ),
         const SizedBox(width: Space.s3),
         _Big(
@@ -341,7 +341,7 @@ class _PushupBlock extends StatelessWidget {
           children: <Widget>[
             Text(
               'lock ${event.lockedSide ?? '--'}', // copy-ignore: debug HUD
-              style: ReveilleType.label.copyWith(color: colors.sodium),
+              style: ReveilleType.label.copyWith(color: colors.dawn),
             ),
             const SizedBox(width: Space.s2),
             Text(
@@ -407,7 +407,7 @@ class _SignalRow extends StatelessWidget {
           weight == null
               ? ''
               : 'w ${weight!.toStringAsFixed(2)}', // copy-ignore: debug HUD
-          style: ReveilleType.label.copyWith(color: colors.sodiumDim),
+          style: ReveilleType.label.copyWith(color: colors.dawnDim),
         ),
       ],
     );
@@ -443,7 +443,7 @@ class _DisplacementTrace extends StatelessWidget {
           child: CustomPaint(
             painter: TracePainter(
               samples: samples,
-              line: colors.sodium,
+              line: colors.dawn,
               baseline: colors.slateHi,
             ),
             size: Size.infinite,

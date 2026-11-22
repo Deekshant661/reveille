@@ -78,11 +78,11 @@ void main() {
       expect(text.semanticsLabel, '1 rep to go');
     });
 
-    testWidgets('is drawn in sodium at the counter size', (tester) async {
+    testWidgets('is drawn in dawn at the counter size', (tester) async {
       await pumpMission(tester, e: event(reps: 5));
 
       final text = tester.widget<Text>(find.text('15'));
-      expect(text.style!.color, ReveilleColors.sodiumValue);
+      expect(text.style!.color, ReveilleColors.dawnValue);
       expect(text.style!.fontSize, 128);
     });
   });

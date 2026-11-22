@@ -25,10 +25,10 @@ Future<BuildContext> _contextInTheme(WidgetTester tester) async {
 
 void main() {
   group('colour tokens', () {
-    testWidgets('ReveilleColors.of(context).sodium resolves', (tester) async {
+    testWidgets('ReveilleColors.of(context).dawn resolves', (tester) async {
       final context = await _contextInTheme(tester);
 
-      expect(ReveilleColors.of(context).sodium, const Color(0xFFFF9130));
+      expect(ReveilleColors.of(context).dawn, const Color(0xFFF6CB7E));
     });
 
     testWidgets('every token in the spec table exists with the spec value', (
@@ -40,18 +40,18 @@ void main() {
       // Transcribed straight from the docs/03_DESIGN_SYSTEM.md colour table.
       // If a token is renamed or a hex drifts, this fails.
       final expected = <String, (Color, Color)>{
-        'ink': (c.ink, const Color(0xFF0B1120)),
-        'slate': (c.slate, const Color(0xFF172033)),
-        'slateHi': (c.slateHi, const Color(0xFF212C42)),
-        'bruise': (c.bruise, const Color(0xFF3D3159)),
-        'sodium': (c.sodium, const Color(0xFFFF9130)),
-        'sodiumDim': (c.sodiumDim, const Color(0xFF8A5220)),
-        'chalk': (c.chalk, const Color(0xFFEFE9DC)),
-        'chalkMute': (c.chalkMute, const Color(0xFF8D93A1)),
-        'moss': (c.moss, const Color(0xFF5FA987)),
+        'ink': (c.ink, const Color(0xFF08182A)),
+        'slate': (c.slate, const Color(0xFF11283E)),
+        'slateHi': (c.slateHi, const Color(0xFF1A3650)),
+        'bruise': (c.bruise, const Color(0xFF2B3A63)),
+        'dawn': (c.dawn, const Color(0xFFF6CB7E)),
+        'dawnDim': (c.dawnDim, const Color(0xFF8A6B3A)),
+        'chalk': (c.chalk, const Color(0xFFEDE9E1)),
+        'chalkMute': (c.chalkMute, const Color(0xFF93A2B4)),
+        'moss': (c.moss, const Color(0xFF6FBF9B)),
         // Lightened in P1-16 to clear the 4.5:1 contrast floor; see
         // DECISIONS.md and the note in colors.dart.
-        'rust': (c.rust, const Color(0xFFD17D6A)),
+        'rust': (c.rust, const Color(0xFFE08C7A)),
       };
 
       expect(expected, hasLength(10), reason: 'the spec table has 10 rows');
@@ -62,9 +62,9 @@ void main() {
 
     test('copyWith replaces only the named token', () {
       const base = ReveilleColors();
-      final tweaked = base.copyWith(sodium: const Color(0xFF000000));
+      final tweaked = base.copyWith(dawn: const Color(0xFF000000));
 
-      expect(tweaked.sodium, const Color(0xFF000000));
+      expect(tweaked.dawn, const Color(0xFF000000));
       expect(tweaked.ink, base.ink);
       expect(tweaked.chalk, base.chalk);
     });
@@ -111,7 +111,7 @@ void main() {
         ),
       );
 
-      expect(ReveilleColors.of(bare).sodium, ReveilleColors.sodiumValue);
+      expect(ReveilleColors.of(bare).dawn, ReveilleColors.dawnValue);
     });
   });
 

@@ -113,7 +113,7 @@ class PermissionStepScreen extends StatelessWidget {
                     const Gap.s4(),
                     Text(
                       OnboardingStrings.cameraPrivacy,
-                      style: ReveilleType.body.copyWith(color: colors.sodium),
+                      style: ReveilleType.body.copyWith(color: colors.dawn),
                     ),
                   ],
 

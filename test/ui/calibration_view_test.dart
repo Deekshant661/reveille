@@ -120,15 +120,15 @@ void main() {
       final a = SilhouettePainter(
         prone: false,
         fill: 0.2,
-        outline: ReveilleColors.sodiumValue,
-        filled: ReveilleColors.sodiumValue,
+        outline: ReveilleColors.dawnValue,
+        filled: ReveilleColors.dawnValue,
         complete: ReveilleColors.mossValue,
       );
       final b = SilhouettePainter(
         prone: false,
         fill: 0.6,
-        outline: ReveilleColors.sodiumValue,
-        filled: ReveilleColors.sodiumValue,
+        outline: ReveilleColors.dawnValue,
+        filled: ReveilleColors.dawnValue,
         complete: ReveilleColors.mossValue,
       );
 

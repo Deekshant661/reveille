@@ -144,7 +144,7 @@ class _AlarmCardState extends State<AlarmCard> {
 ///
 /// Hand-drawn rather than a Material `Switch` so it takes its colours from the
 /// token set — a Material switch would pull its active track colour from the
-/// Material `ColorScheme` and drift away from `sodium` the moment that theme
+/// Material `ColorScheme` and drift away from `dawn` the moment that theme
 /// changes.
 ///
 /// Public so tests can target it directly. Finding it by semantics label would
@@ -186,7 +186,7 @@ class AlarmToggle extends StatelessWidget {
               width: _width,
               height: Space.s6,
               decoration: BoxDecoration(
-                color: value ? colors.sodium : colors.slateHi,
+                color: value ? colors.dawn : colors.slateHi,
                 borderRadius: BorderRadius.circular(Radii.pill),
               ),
               child: AnimatedAlign(
