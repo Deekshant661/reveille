@@ -469,12 +469,24 @@ ML Kit's `inFrameLikelihood` behaving like MediaPipe's `visibility` (the corpus
 was built with MediaPipe on a desktop — jitter and dropout *will* differ), and
 the capture-timestamp change in `PoseAnalyzer.kt`.
 
+## Parked: do we need our own model?
+
+Answered in `docs/07_MODEL_OPTIONS.md`. Short version: the pose model is
+Google's ML Kit and was never replaced; the rep counter is entirely ours and
+is what the rebuild rewrote. Training a rep classifier is **not** the next
+move — the placements that still fail do so because the pose model returns no
+body, so a classifier would learn from empty frames. If incline or side-on
+placements must work, the change that addresses it is swapping ML Kit for
+MediaPipe Pose Landmarker, which is integration rather than training. The doc
+also records what a classifier would need if it is ever revisited, which the
+rebuild brief asked for and this log previously omitted.
+
 ## Next three things, with more time
 
 1. Record a real corpus on the target phone at the real camera placement, via
    the existing corpus recorder, and re-tune against it. Every number above is
    from gym footage, not a 5am bedroom.
-2. Replace the standing-baseline max-follow with a rolling percentile and
-   re-measure the squat negatives.
+2. Find a working placement for incline pushups, or establish there isn't one
+   on this pose model — see `docs/07_MODEL_OPTIONS.md`.
 3. Cut count latency: start the cycle from the calibration pose properly on
    the first rep, and check what the 10Hz event throttle adds.
