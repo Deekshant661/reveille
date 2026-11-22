@@ -37,11 +37,24 @@ class ClockText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = ReveilleColors.of(context);
-    return Text(
-      time,
-      semanticsLabel: semanticsLabel,
-      style: (style ?? ReveilleType.clockHero).copyWith(
-        color: color ?? colors.chalk,
+
+    // Scaled down to fit, never wrapped. `clockHero` is 104sp in an *expanded*
+    // face, and "21:21" at that width is wider than a phone — so the home
+    // screen's hero rendered as "21:2" with a lone "1" beneath it. The point
+    // of the wide numerals is legibility across a dark room; a time broken
+    // over two lines is the opposite of that. Shrinking keeps the glyphs as
+    // large as the screen allows, which is what the size was reaching for.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Text(
+        time,
+        maxLines: 1,
+        softWrap: false,
+        semanticsLabel: semanticsLabel,
+        style: (style ?? ReveilleType.clockHero).copyWith(
+          color: color ?? colors.chalk,
+        ),
       ),
     );
   }

@@ -21,6 +21,11 @@ abstract final class Sizes {
   /// Minimum interactive target. Nothing tappable may be smaller.
   static const double minTarget = 48;
   static const double primaryButtonHeight = 64;
+
+  /// Leading icon on an inline hint. Matches the cap height of `bodySm`, so
+  /// the icon reads as part of the sentence rather than a bullet beside it.
+  static const double hintIcon = 18;
+
   static const double focusRingWidth = 2;
   static const double focusRingOffset = 2;
 }

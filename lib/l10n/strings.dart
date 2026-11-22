@@ -50,12 +50,18 @@ abstract final class AlarmListStrings {
   /// The secondary line on an alarm row. Joins whichever parts are present
   /// with a middot, so a labelled alarm reads `Gym · 20 squats` and an
   /// unlabelled one reads `Mon–Fri · 20 squats`.
+  /// The second line of an alarm row: what it is for, and what it will ask
+  /// of you.
+  ///
+  /// Deliberately does **not** repeat the schedule. The card already prints
+  /// it beside the time, so an unlabelled alarm used to read "21:21 Once"
+  /// above "Once · 20 pushups" — the same word twice, in the one place the
+  /// eye lands when scanning a list.
   static String alarmRowSubtitle({
-    required String repeatSummary,
     required String missionSummary,
     String? label,
   }) => <String>[
-    if (label != null && label.isNotEmpty) label else repeatSummary,
+    if (label != null && label.isNotEmpty) label,
     missionSummary,
   ].join(' · ');
 }
@@ -153,6 +159,11 @@ abstract final class ExerciseStrings {
   /// `Start squats` — the ring screen's only button. Says what happens.
   static String startAction(String exercise) =>
       'Start ${exercise.toLowerCase()}';
+
+  /// The ring screen's hero, read as "20 pushups" by a screen reader while
+  /// being drawn as a numeral above a name.
+  static String targetSemantics(int reps, String exercise) =>
+      summary(reps, exercise);
 }
 
 /// Ring screen — what the alarm wakes you to.

@@ -61,7 +61,6 @@ class _AlarmCardState extends State<AlarmCard> {
 
     final timeColor = widget.enabled ? colors.chalk : colors.chalkMute;
     final subtitle = AlarmListStrings.alarmRowSubtitle(
-      repeatSummary: widget.repeatSummary,
       missionSummary: widget.missionSummary,
       label: widget.label,
     );

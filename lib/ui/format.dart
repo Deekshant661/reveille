@@ -46,6 +46,40 @@ abstract final class Fmt {
     exerciseName(mission.exercise),
   );
 
+  /// Where the phone goes for an exercise: a heading, the steps, and an
+  /// aside.
+  ///
+  /// Lives here rather than inside the calibration view because the editor
+  /// needs it too. Someone choosing "Pushups, phone flat" at 11pm has no way
+  /// of knowing that it means the phone lies on the floor under their face,
+  /// and finding out while an alarm is going is too late.
+  static (String title, String body, String aside) placement(
+    ExerciseType type,
+  ) => switch (type) {
+    ExerciseType.floorPushup => (
+      MissionStrings.flatTitle,
+      MissionStrings.flatBody,
+      MissionStrings.flatSuggestion,
+    ),
+    ExerciseType.pushup ||
+    ExerciseType.kneePushup ||
+    ExerciseType.inclinePushup => (
+      MissionStrings.propTitle,
+      MissionStrings.propBody,
+      MissionStrings.propSuggestion,
+    ),
+    ExerciseType.jumpingJack => (
+      MissionStrings.jackTitle,
+      MissionStrings.jackBody,
+      MissionStrings.jackSuggestion,
+    ),
+    ExerciseType.squat => (
+      MissionStrings.squatTitle,
+      MissionStrings.squatBody,
+      MissionStrings.squatSuggestion,
+    ),
+  };
+
   static String exerciseName(ExerciseType type) => switch (type) {
     ExerciseType.squat => ExerciseStrings.squat,
     ExerciseType.jumpingJack => ExerciseStrings.jumpingJack,

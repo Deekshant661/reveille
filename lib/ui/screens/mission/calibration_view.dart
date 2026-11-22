@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../domain/models/mission.dart';
 import '../../../l10n/strings.dart';
+import '../../format.dart';
 import '../../theme/colors.dart';
 import '../../theme/spacing.dart';
 import '../../theme/typography.dart';
@@ -52,30 +53,7 @@ class CalibrationView extends StatelessWidget {
   /// "stand in front of the camera" is not one a half-asleep person can act
   /// on, and bad placement is the single biggest cause of a set that will not
   /// start.
-  (String, String, String) get _placement => switch (exercise) {
-    ExerciseType.floorPushup => (
-      MissionStrings.flatTitle,
-      MissionStrings.flatBody,
-      MissionStrings.flatSuggestion,
-    ),
-    ExerciseType.pushup ||
-    ExerciseType.kneePushup ||
-    ExerciseType.inclinePushup => (
-      MissionStrings.propTitle,
-      MissionStrings.propBody,
-      MissionStrings.propSuggestion,
-    ),
-    ExerciseType.jumpingJack => (
-      MissionStrings.jackTitle,
-      MissionStrings.jackBody,
-      MissionStrings.jackSuggestion,
-    ),
-    ExerciseType.squat => (
-      MissionStrings.squatTitle,
-      MissionStrings.squatBody,
-      MissionStrings.squatSuggestion,
-    ),
-  };
+  (String, String, String) get _placement => Fmt.placement(exercise);
 
   /// The hold is the only moment the app knows something the user does not:
   /// that it can see them. Saying so is what turns a camera staring back at

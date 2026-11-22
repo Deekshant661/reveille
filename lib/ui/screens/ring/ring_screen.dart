@@ -5,6 +5,7 @@ import '../../format.dart';
 import '../../theme/colors.dart';
 import '../../theme/motion.dart';
 import '../../theme/spacing.dart';
+import '../../theme/typography.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/clock_text.dart';
 import '../../widgets/hairline.dart';
@@ -89,15 +90,23 @@ class _RingScreenState extends State<RingScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  const Spacer(),
-                  ClockText(widget.time, color: colors.chalk),
-                  const Gap.s2(),
+                  // The time is real information — 6:30 and 3am call for
+                  // different reactions — but it is not what the screen is
+                  // for. Someone woken by this needs to know what they have
+                  // to do and where to press, so the clock sits at the top at
+                  // reading size and the task takes the middle.
+                  ClockText(
+                    widget.time,
+                    color: colors.chalkMute,
+                    style: ReveilleType.displaySm,
+                  ),
+                  const Gap.s1(),
                   const UtilityLabel(
                     RingStrings.timeToMove,
                     color: ReveilleColors.sodiumValue,
                   ),
-                  const Gap.s6(),
-                  _MissionPreview(
+                  const Spacer(),
+                  _Target(
                     exercise: widget.exercise,
                     repTarget: widget.repTarget,
                   ),
@@ -159,8 +168,15 @@ class _SodiumSweep extends StatelessWidget {
 ///
 /// The real tally painter lands in P2-8; until then this states the target in
 /// words so the ring screen is honest about what is being asked.
-class _MissionPreview extends StatelessWidget {
-  const _MissionPreview({required this.exercise, required this.repTarget});
+/// What the alarm is asking for, as the one thing on the screen.
+///
+/// The count is drawn in the same face and at the same weight as the mission
+/// screen's counter, so the number someone sees on waking is recognisably the
+/// number they are about to watch come down. It was a line of small caps in a
+/// grey card before, which gave the loudest moment in the app the visual
+/// weight of a form field.
+class _Target extends StatelessWidget {
+  const _Target({required this.exercise, required this.repTarget});
 
   final String exercise;
   final int repTarget;
@@ -169,18 +185,26 @@ class _MissionPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = ReveilleColors.of(context);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.slate,
-        borderRadius: BorderRadius.circular(Radii.lg),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(Space.s4),
-        child: UtilityLabel(
-          ExerciseStrings.summary(repTarget, exercise),
-          color: colors.sodiumDim,
-          textAlign: TextAlign.center,
-        ),
+    return Semantics(
+      label: ExerciseStrings.targetSemantics(repTarget, exercise),
+      excludeSemantics: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '$repTarget',
+              maxLines: 1,
+              style: ReveilleType.counterHero.copyWith(color: colors.sodium),
+            ),
+          ),
+          Text(
+            exercise,
+            textAlign: TextAlign.center,
+            style: ReveilleType.display.copyWith(color: colors.chalk),
+          ),
+        ],
       ),
     );
   }

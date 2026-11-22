@@ -110,6 +110,8 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                       ),
                     ),
                   ),
+                  const Gap.s3(),
+                  _PlacementHint(exercise: _draft.mission.exercise),
                   const Gap.s5(),
 
                   const UtilityLabel(AlarmEditStrings.repTargetLabel),
@@ -290,6 +292,38 @@ class _DayChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Where the phone has to go for the exercise currently chosen.
+///
+/// The names alone do not carry it — "Pushups" and "Pushups, phone flat"
+/// differ only in where the phone sits, and that is the whole difference
+/// between a set that counts and one that does not. Saying it here means the
+/// decision is made while awake, with time to look at the room.
+class _PlacementHint extends StatelessWidget {
+  const _PlacementHint({required this.exercise});
+
+  final ExerciseType exercise;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ReveilleColors.of(context);
+    final (title, _, _) = Fmt.placement(exercise);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Icon(Icons.place_outlined, size: Sizes.hintIcon, color: colors.sodium),
+        const SizedBox(width: Space.s2),
+        Expanded(
+          child: Text(
+            title,
+            style: ReveilleType.bodySm.copyWith(color: colors.chalkMute),
+          ),
+        ),
+      ],
     );
   }
 }
