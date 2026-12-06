@@ -58,6 +58,7 @@ class ExerciseProfile {
     this.usesHipDrop = false,
     this.partialRepHint = 'not_deep_enough',
     this.tiltCeilingDegrees = proneTiltCeilingDegrees,
+    this.checksJointPlausibility = false,
   });
 
   final ExerciseType type;
@@ -115,6 +116,14 @@ class ExerciseProfile {
   /// What to tell someone whose rep turned back short of full depth.
   final String partialRepHint;
 
+  /// Refuse raw frames whose primary joint angles no body can produce — see
+  /// `JointPlausibility`. Pushups only. Not jumping jacks: their primary
+  /// angle is shoulder abduction, which rests near 20 degrees with the arms
+  /// down. Not squats: left and right knees legitimately differ much more
+  /// than elbows do, and turning it on cost 4 points of squat detection on
+  /// both recorded and public footage with no false reps to remove.
+  final bool checksJointPlausibility;
+
   /// How far from horizontal the shoulder-hip line may be at calibration.
   final double tiltCeilingDegrees;
 
@@ -162,6 +171,7 @@ class ExerciseProfile {
     usesHipDrop: usesHipDrop,
     partialRepHint: partialRepHint,
     tiltCeilingDegrees: tiltCeilingDegrees,
+    checksJointPlausibility: checksJointPlausibility,
   );
 }
 
@@ -335,6 +345,22 @@ const pushupCorroborationSlack = 0.30;
 /// outside this set are shown and not punished.
 const repVoidingHints = <String>{'arms_not_up', 'feet_not_apart'};
 
+/// Below this, a joint angle is a landmark glitch, not a body. A human elbow
+/// or knee cannot close past roughly this far — the forearm meets the upper
+/// arm. ML Kit reports such angles with full confidence when it loses track
+/// of a limb: one recorded set has an elbow at 168, 7, 8, 142 degrees across
+/// four frames, 0.4 seconds, which no arm does.
+const jointAnatomicalFloorDegrees = 35.0;
+
+/// How far the left and right readings may disagree before neither is
+/// trusted. Both arms bend together in a pushup and both knees in a squat; in
+/// sets the athlete confirmed as correct they agree within 7 degrees
+/// typically and 27 in nine frames out of ten. The frames where the pose
+/// model scrambled one limb disagree by 70 to 126 — and averaging a 7 degree
+/// glitch with a 133 degree real arm gives about 70, which looks exactly like
+/// the bottom of a rep. That is how "I just looked back" got counted.
+const bilateralDisagreementDegrees = 60.0;
+
 /// How quickly the standing baseline follows a *shorter* reading.
 ///
 /// It used to rise and never fall, which assumes the athlete's apparent size
@@ -468,6 +494,7 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
   ),
   ExerciseType.pushup: const ExerciseProfile(
     type: ExerciseType.pushup,
+    checksJointPlausibility: true,
     downThreshold: _pushupDown,
     upThreshold: _pushupUp,
     minRepMs: 550,
@@ -484,6 +511,7 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
   ),
   ExerciseType.kneePushup: const ExerciseProfile(
     type: ExerciseType.kneePushup,
+    checksJointPlausibility: true,
     downThreshold: _pushupDown,
     upThreshold: _pushupUp,
     minRepMs: 550,
@@ -499,6 +527,7 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
   ),
   ExerciseType.inclinePushup: const ExerciseProfile(
     type: ExerciseType.inclinePushup,
+    checksJointPlausibility: true,
     downThreshold: 105.0,
     upThreshold: _pushupUp,
     minRepMs: 550,
@@ -518,6 +547,7 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
   // user chose easy placement over strict form, and the picker says so.
   ExerciseType.floorPushup: const ExerciseProfile(
     type: ExerciseType.floorPushup,
+    checksJointPlausibility: true,
     downThreshold: _floorPushupDown,
     upThreshold: _pushupUp,
     minRepMs: 550,

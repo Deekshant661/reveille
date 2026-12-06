@@ -147,6 +147,9 @@ class RepStateMachine(
         lastConfidence = conf
 
         if (conf < profile.confidenceFloor) return untracked(raw, conf)
+        // A scrambled limb at full confidence is losing sight of the athlete
+        // too; refused before smoothing so the glitch never reaches the filter.
+        if (!JointPlausibility.ok(profile, raw)) return untracked(raw, conf)
 
         lastTrackedMs = raw.timestampMs
         val frame = smoother.smooth(raw)

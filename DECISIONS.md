@@ -1091,3 +1091,11 @@ Chose: decay, at 0.005 per frame — a tenth of the rise. The rise-only baseline
 The asymmetry is the point: a squat's bottom is brief, so a baseline falling this slowly cannot be dragged down by the movement itself — 26 frames at the bottom move it under 2%.
 Measured: real RepCount squats 83.9% -> 87.9% detection with false reps on negatives down from 3 to 1; the broken device session goes from 1 rep to 26. Synthetic squats drop 98.9% -> 95.6%, which is the price and is paid in generated data rather than recorded.
 Reversible: yes — set `baselineDecay` to 0.
+
+## 2026-12-06 — tracking-v2 — Refuse pushup frames no body can produce
+Options considered: raise the depth threshold; add a rate limit on the elbow angle; check each raw frame for anatomical plausibility and left/right agreement.
+Chose: the plausibility check, on the raw frame, pushups only. The athlete reported reps counted while they only turned to look behind them. Recorded sessions show why: ML Kit scrambles an arm and reports it at confidence 1.00 — one elbow read 168, 7, 8, 142 degrees across 0.4 seconds while the other arm read 133. The tracking gate never fires because the confidence is perfect, and averaging 7 with 133 gives about 70 degrees, which is exactly the bottom of a real pushup. Now a frame is treated as losing sight of the athlete when either elbow is below 35 degrees (an elbow cannot close further) or the two disagree by more than 60 (in sets the athlete confirmed, they agree within 7 typically and 27 in nine frames out of ten; scrambled frames disagree by 70 to 126).
+It must run before smoothing. Run after, it did almost nothing: the filter turns 168, 7, 8, 142 into a gentle dip, which makes a glitch look more like a rep, not less.
+Scoped to pushups. Jumping jacks rest at about 20 degrees of shoulder abduction, so the floor would reject arms-down frames; squats lost 4 points of detection with it on and had no false reps for it to remove.
+Measured: squats, jacks and public pushup footage unchanged. December device sessions lose 1 to 4 reps each. Whether those were exactly the phantom reps needs the athlete's true counts, which are not yet recorded.
+Reversible: yes — set checksJointPlausibility false on the pushup profiles.

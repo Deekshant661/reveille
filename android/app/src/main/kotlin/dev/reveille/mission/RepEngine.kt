@@ -96,6 +96,8 @@ data class ExerciseProfile(
     val usesHipDrop: Boolean = false,
     val partialRepHint: String = Hint.NOT_DEEP_ENOUGH,
     val tiltCeilingDegrees: Double = PRONE_TILT_CEILING_DEGREES,
+    /** Refuse frames no body can produce; pushups only. See JointPlausibility. */
+    val checksJointPlausibility: Boolean = false,
 ) {
     companion object {
         // Tuning constants, mirrored from exercise_profile.dart.
@@ -126,6 +128,15 @@ data class ExerciseProfile(
          * cannot drag it down.
          */
         const val BASELINE_DECAY = 0.005
+
+        /** An elbow cannot close past this; below it, the landmarks are wrong. */
+        const val JOINT_ANATOMICAL_FLOOR_DEGREES = 35.0
+
+        /**
+         * Left and right elbows agree within 7 degrees typically in sets the
+         * athlete confirmed; scrambled frames disagree by 70 to 126.
+         */
+        const val BILATERAL_DISAGREEMENT_DEGREES = 60.0
 
         // Cycle detection (RepCycle.kt), on the 0..1 depth scale.
         const val CYCLE_ENTER_PROMINENCE = 0.45
@@ -210,6 +221,7 @@ data class ExerciseProfile(
             ),
             "pushup" to ExerciseProfile(
                 type = "pushup",
+                checksJointPlausibility = true,
                 downThreshold = 100.0,
                 upThreshold = 155.0,
                 minRepMs = 550,
@@ -225,6 +237,7 @@ data class ExerciseProfile(
             ),
             "kneePushup" to ExerciseProfile(
                 type = "kneePushup",
+                checksJointPlausibility = true,
                 downThreshold = 100.0,
                 upThreshold = 155.0,
                 minRepMs = 550,
@@ -240,6 +253,7 @@ data class ExerciseProfile(
             ),
             "inclinePushup" to ExerciseProfile(
                 type = "inclinePushup",
+                checksJointPlausibility = true,
                 downThreshold = 105.0,
                 upThreshold = 155.0,
                 minRepMs = 550,
@@ -257,6 +271,7 @@ data class ExerciseProfile(
             // Phone flat under the face; see the Dart profile for the why.
             "floorPushup" to ExerciseProfile(
                 type = "floorPushup",
+                checksJointPlausibility = true,
                 // 125, not the side-on 100: the camera is underneath the
                 // athlete and the forearm is foreshortened, so a full rep
                 // measures shallower. From two recorded sets of 22 and 23.

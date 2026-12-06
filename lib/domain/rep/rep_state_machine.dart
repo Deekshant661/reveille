@@ -2,6 +2,7 @@ import 'calibration.dart';
 import 'diagnostics.dart';
 import 'exercise_profile.dart';
 import 'form_validator.dart';
+import 'joint_plausibility.dart';
 import 'joint_angle.dart';
 import 'landmark_smoother.dart';
 import 'rep_cycle.dart';
@@ -173,6 +174,10 @@ class RepStateMachine {
     _lastConfidence = conf;
 
     if (conf < profile.confidenceFloor) return _untracked(raw, conf);
+    // A scrambled limb at full confidence is the pose model losing sight of
+    // the athlete just as surely as a low score is; treat it the same way,
+    // and before smoothing, so the glitch never reaches the filter.
+    if (!JointPlausibility.ok(profile, raw)) return _untracked(raw, conf);
 
     _lastTrackedMs = raw.timestampMs;
     final frame = _smoother.smooth(raw);
