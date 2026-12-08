@@ -1099,3 +1099,12 @@ It must run before smoothing. Run after, it did almost nothing: the filter turns
 Scoped to pushups. Jumping jacks rest at about 20 degrees of shoulder abduction, so the floor would reject arms-down frames; squats lost 4 points of detection with it on and had no false reps for it to remove.
 Measured: squats, jacks and public pushup footage unchanged. December device sessions lose 1 to 4 reps each. Whether those were exactly the phantom reps needs the athlete's true counts, which are not yet recorded.
 Reversible: yes — set checksJointPlausibility false on the pushup profiles.
+
+## 2026-12-08 — tracking-v2 — Flat-phone pushups count only with the hands planted
+Options considered: require the shoulders to travel; require the hands to stay still; both.
+Chose: hands planted, flat-phone mode only. The athlete reported reps counted while moving only their hands. The mode reads only the elbow, and moving the hands bends it as far as a pushup does.
+The first attempt — require the shoulders to travel — looked clean in analysis (0.75 shoulder widths real, 0.06 fake) and collapsed inside the engine. The analysis had counted frames where ML Kit returned no shoulder at all, written as (0,0), and one such frame per rep blew up the measurement. The physics was also wrong: with the phone underneath, lowering the body moves it towards the lens, which barely shifts the shoulders sideways in the picture.
+Hands are the right signal because the hands and the phone are both on the floor. Measured properly — reliable landmarks only, 10th to 90th percentile span, from the start of the descent so getting into position never counts against the first rep — real reps move the wrists 0.02 to 0.08 shoulder widths and the faked reps 0.60 to 0.80. The limit is 0.3.
+Not the side-on modes. Measured in shoulder widths, the rule collapses side-on where the shoulders overlap in the picture: turned on there it took public pushup footage from 64.9% to 30.9%. Those modes do not need it — their second signal is the shoulder dropping, which hand-waving cannot fake.
+Measured: device flat pushups 79% to 78% (one rep in a hundred); every other exercise and source unchanged.
+Reversible: yes — set requiresPlantedHands false.

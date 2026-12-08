@@ -3,6 +3,7 @@ import 'diagnostics.dart';
 import 'exercise_profile.dart';
 import 'form_validator.dart';
 import 'joint_plausibility.dart';
+import 'planted_hands.dart';
 import 'joint_angle.dart';
 import 'landmark_smoother.dart';
 import 'rep_cycle.dart';
@@ -103,6 +104,7 @@ class RepStateMachine {
   late final CalibrationEvaluator _calibration = CalibrationEvaluator(profile);
   final LandmarkSmoother _smoother = LandmarkSmoother();
   final RepCycle _cycle = RepCycle();
+  final PlantedHands _hands = PlantedHands();
   double _lastConfidence = 0;
   bool _formBrokenThisRep = false;
   String? _brokenFormHint;
@@ -180,6 +182,7 @@ class RepStateMachine {
     if (!JointPlausibility.ok(profile, raw)) return _untracked(raw, conf);
 
     _lastTrackedMs = raw.timestampMs;
+    _hands.observe(raw);
     final frame = _smoother.smooth(raw);
 
     switch (_phase) {
@@ -301,6 +304,9 @@ class RepStateMachine {
 
     switch (event) {
       case CycleEvent.descended:
+        // From the start of the descent, so the shuffling of getting into
+        // position never counts against the first rep.
+        _hands.reset();
         _phase = RepPhase.down;
         _formBrokenThisRep = voids;
         _brokenFormHint = fault;
@@ -342,6 +348,17 @@ class RepStateMachine {
     }
     _setTiming(true);
     if (formBroken) return _emit(hint: _brokenFormHint);
+
+    // The elbow bent, but did the body go anywhere? Moving only the hands
+    // bends the elbow as much as a pushup does, and the elbow is what is read.
+    // The elbow bent, but were the hands planted? Moving only the hands
+    // bends the elbow as much as a pushup, and the elbow is what is read.
+    final travel = _hands.travel;
+    if (profile.requiresPlantedHands &&
+        travel != null &&
+        travel > pushupMaxHandTravel) {
+      return _emit(hint: Hint.notDeepEnough);
+    }
 
     _reps++;
     if (_reps >= repTarget) _phase = RepPhase.complete;

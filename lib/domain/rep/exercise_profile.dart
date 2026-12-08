@@ -59,6 +59,7 @@ class ExerciseProfile {
     this.partialRepHint = 'not_deep_enough',
     this.tiltCeilingDegrees = proneTiltCeilingDegrees,
     this.checksJointPlausibility = false,
+    this.requiresPlantedHands = false,
   });
 
   final ExerciseType type;
@@ -124,6 +125,16 @@ class ExerciseProfile {
   /// both recorded and public footage with no false reps to remove.
   final bool checksJointPlausibility;
 
+  /// A rep only counts if the hands stayed planted — see `PlantedHands`.
+  ///
+  /// The flat-phone mode only. Its distance is measured in shoulder widths,
+  /// which is a steady ruler from underneath and a useless one side-on, where
+  /// the shoulders overlap in the picture: turned on for the side-on modes it
+  /// took public pushup footage from 64.9% to 30.9%. Those modes do not need
+  /// it — their second signal is the shoulder dropping, which hand-waving
+  /// cannot fake.
+  final bool requiresPlantedHands;
+
   /// How far from horizontal the shoulder-hip line may be at calibration.
   final double tiltCeilingDegrees;
 
@@ -172,6 +183,7 @@ class ExerciseProfile {
     partialRepHint: partialRepHint,
     tiltCeilingDegrees: tiltCeilingDegrees,
     checksJointPlausibility: checksJointPlausibility,
+    requiresPlantedHands: requiresPlantedHands,
   );
 }
 
@@ -361,6 +373,12 @@ const jointAnatomicalFloorDegrees = 35.0;
 /// the bottom of a rep. That is how "I just looked back" got counted.
 const bilateralDisagreementDegrees = 60.0;
 
+/// How far the hands may move during a pushup, in shoulder widths. Recorded
+/// real reps move them 0.02 to 0.08 — they are planted on the floor, and so is
+/// the phone. Reps faked by moving only the hands move them 0.60 to 2.04. 0.3
+/// sits well clear of both.
+const pushupMaxHandTravel = 0.3;
+
 /// How quickly the standing baseline follows a *shorter* reading.
 ///
 /// It used to rise and never fall, which assumes the athlete's apparent size
@@ -548,6 +566,7 @@ final Map<ExerciseType, ExerciseProfile> _profiles = {
   ExerciseType.floorPushup: const ExerciseProfile(
     type: ExerciseType.floorPushup,
     checksJointPlausibility: true,
+    requiresPlantedHands: true,
     downThreshold: _floorPushupDown,
     upThreshold: _pushupUp,
     minRepMs: 550,

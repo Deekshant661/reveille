@@ -98,6 +98,8 @@ data class ExerciseProfile(
     val tiltCeilingDegrees: Double = PRONE_TILT_CEILING_DEGREES,
     /** Refuse frames no body can produce; pushups only. See JointPlausibility. */
     val checksJointPlausibility: Boolean = false,
+    /** Flat-phone only: a rep counts only if the hands stayed planted. */
+    val requiresPlantedHands: Boolean = false,
 ) {
     companion object {
         // Tuning constants, mirrored from exercise_profile.dart.
@@ -137,6 +139,12 @@ data class ExerciseProfile(
          * athlete confirmed; scrambled frames disagree by 70 to 126.
          */
         const val BILATERAL_DISAGREEMENT_DEGREES = 60.0
+
+        /**
+         * How far the hands may move during a flat-phone pushup, in shoulder
+         * widths. Real reps 0.02 to 0.08, hand-only fakes 0.60 to 2.04.
+         */
+        const val PUSHUP_MAX_HAND_TRAVEL = 0.3
 
         // Cycle detection (RepCycle.kt), on the 0..1 depth scale.
         const val CYCLE_ENTER_PROMINENCE = 0.45
@@ -272,6 +280,7 @@ data class ExerciseProfile(
             "floorPushup" to ExerciseProfile(
                 type = "floorPushup",
                 checksJointPlausibility = true,
+                requiresPlantedHands = true,
                 // 125, not the side-on 100: the camera is underneath the
                 // athlete and the forearm is foreshortened, so a full rep
                 // measures shallower. From two recorded sets of 22 and 23.

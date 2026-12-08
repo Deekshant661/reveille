@@ -196944,9 +196944,10 @@
           ]
         }
       ],
-      "expectedReps": 1,
+      "expectedReps": 0,
       "expectedHints": [
-        "get_into_position"
+        "get_into_position",
+        "not_deep_enough"
       ]
     }
   ]

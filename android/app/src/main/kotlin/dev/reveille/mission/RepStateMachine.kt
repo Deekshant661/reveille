@@ -41,6 +41,7 @@ class RepStateMachine(
     private val calibration = CalibrationEvaluator(profile)
     private val smoother = LandmarkSmoother()
     private val cycle = RepCycle()
+    private val hands = PlantedHands()
 
     /** 0..1 towards the stable hold, for the framing silhouette. */
     var calibrationProgress = 0.0
@@ -152,6 +153,7 @@ class RepStateMachine(
         if (!JointPlausibility.ok(profile, raw)) return untracked(raw, conf)
 
         lastTrackedMs = raw.timestampMs
+        hands.observe(raw)
         val frame = smoother.smooth(raw)
 
         return when (currentPhase) {
@@ -269,6 +271,9 @@ class RepStateMachine(
 
         return when (event) {
             CycleEvent.DESCENDED -> {
+                // From the start of the descent: getting into position never
+                // counts against the first rep.
+                hands.reset()
                 currentPhase = RepPhase.DOWN
                 formBrokenThisRep = voids
                 brokenFormHint = fault
@@ -311,6 +316,15 @@ class RepStateMachine(
         }
         setTiming(true)
         if (formBroken) return emit(hint = brokenFormHint)
+
+        // The elbow bent, but were the hands planted? Moving only the hands
+        // bends the elbow as much as a pushup does.
+        val travel = hands.travel
+        if (profile.requiresPlantedHands && travel != null &&
+            travel > ExerciseProfile.PUSHUP_MAX_HAND_TRAVEL
+        ) {
+            return emit(hint = Hint.NOT_DEEP_ENOUGH)
+        }
 
         repCount++
         if (repCount >= repTarget) currentPhase = RepPhase.COMPLETE
