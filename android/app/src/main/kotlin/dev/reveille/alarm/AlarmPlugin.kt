@@ -51,7 +51,7 @@ class AlarmPlugin(
                 // Silence first, then tear down UI. If finishing the activity
                 // throws, the alarm has still stopped making noise.
                 "dismiss" -> {
-                    AlarmAudio.stop(context)
+                    AlarmRingService.stop(context)
                     call.argument<Int>("id")?.let {
                         NotificationManagerCompat.from(context).cancel(it)
                     }

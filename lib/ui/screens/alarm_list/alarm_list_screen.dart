@@ -15,6 +15,7 @@ import '../../widgets/clock_text.dart';
 import '../../widgets/hairline.dart';
 import '../../widgets/utility_label.dart';
 import 'next_alarm.dart';
+import 'permission_banner.dart';
 
 /// The home screen.
 ///
@@ -122,6 +123,7 @@ class _Loaded extends StatelessWidget {
               onPractice: onPractice,
             ),
             const Gap.s6(),
+            const PermissionBanner(),
             _NextAlarmHero(next: next, now: now),
             const Gap.s5(),
             const Hairline(),

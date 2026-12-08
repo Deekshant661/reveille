@@ -134,7 +134,7 @@ class RingActivity : FlutterActivity() {
     }
 
     private fun finishAlarm() {
-        AlarmAudio.stop(this)
+        AlarmRingService.stop(this)
         NotificationManagerCompat.from(this).cancel(alarmId)
         releaseWakeLock()
         finishAndRemoveTask()
